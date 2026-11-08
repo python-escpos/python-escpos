@@ -10,7 +10,7 @@
 
 import logging
 import socket
-from typing import Literal, Optional, Union
+from typing import Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -61,7 +61,7 @@ class Network(Escpos):
         self,
         host: str = "",
         port: int = 9100,
-        timeout: Union[int, float] = 60,
+        timeout: float = 60,
         *args,
         **kwargs,
     ):
@@ -76,7 +76,7 @@ class Network(Escpos):
         self.port = port
         self.timeout = timeout
 
-        self._device: Union[Literal[False], Literal[None], socket.socket] = False
+        self._device: Literal[False] | None | socket.socket = False
 
     def open(self, raise_not_found: bool = True) -> None:
         """Open TCP socket with ``socket``-library and set it as escpos device.
@@ -93,7 +93,9 @@ class Network(Escpos):
 
         try:
             # Open device
-            self.device: Optional[socket.socket] = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.device: socket.socket | None = socket.socket(
+                socket.AF_INET, socket.SOCK_STREAM
+            )
             self.device.settimeout(self.timeout)
             self.device.connect((self.host, self.port))
         except OSError as e:

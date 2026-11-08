@@ -1,5 +1,3 @@
-from typing import Optional
-
 import pytest
 
 import escpos.printer as printer
@@ -166,9 +164,7 @@ def test_set_size_custom_no_default(width: int, height: int) -> None:
 
 @pytest.mark.parametrize("width", [None, 0, 9, 10, 4444])
 @pytest.mark.parametrize("height", [None, 0, 9, 10, 4444])
-def test_set_size_custom_invalid_input(
-    width: Optional[int], height: Optional[int]
-) -> None:
+def test_set_size_custom_invalid_input(width: int | None, height: int | None) -> None:
     instance = printer.Dummy()
     with pytest.raises(SetVariableError):
         instance.set(custom_size=True, width=width, height=height)

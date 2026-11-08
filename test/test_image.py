@@ -8,8 +8,6 @@ converted to ESC/POS column & raster formats.
 :license: MIT
 """
 
-from typing import List
-
 from escpos.image import EscposImage
 
 
@@ -68,7 +66,7 @@ def _load_and_check_img(
     width_expected: int,
     height_expected: int,
     raster_format_expected: bytes,
-    column_format_expected: List[bytes],
+    column_format_expected: list[bytes],
 ) -> None:
     """
     Load an image, and test whether raster & column formatted output, sizes, etc match expectations.

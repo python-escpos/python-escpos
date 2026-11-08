@@ -9,7 +9,7 @@ import time
 from contextlib import ExitStack
 from os import environ, path
 from tempfile import mkdtemp
-from typing import Any, Dict, Optional, Type
+from typing import Any
 
 import importlib_resources
 import yaml
@@ -105,7 +105,7 @@ class BaseProfile:
     features, colors and more.
     """
 
-    profile_data: Dict[str, Any] = {}
+    profile_data: dict[str, Any] = {}
 
     def __getattr__(self, name):
         """Get a data element from the profile."""
@@ -132,12 +132,12 @@ class BaseProfile:
         """Return true/false for the given feature."""
         return self.features.get(feature)
 
-    def get_code_pages(self) -> Dict[str, int]:
+    def get_code_pages(self) -> dict[str, int]:
         """Return the support code pages as a ``{name: index}`` dict."""
         return {v: k for k, v in self.codePages.items()}
 
 
-def get_profile(name: Optional[str] = None, **kwargs):
+def get_profile(name: str | None = None, **kwargs):
     """Get a profile by name.
 
     If no name is given, return the default profile.
@@ -149,17 +149,17 @@ def get_profile(name: Optional[str] = None, **kwargs):
     return clazz(**kwargs)
 
 
-CLASS_CACHE: Dict[str, Type[BaseProfile]] = {}
+CLASS_CACHE: dict[str, type[BaseProfile]] = {}
 
 
-def get_profile_class(name: str) -> Type[BaseProfile]:
+def get_profile_class(name: str) -> type[BaseProfile]:
     """Load a profile class.
 
     For the given profile name, load the data from the external
     database, then generate dynamically a class.
     """
     if name not in CLASS_CACHE:
-        profiles: Dict[str, Any] = CAPABILITIES["profiles"]
+        profiles: dict[str, Any] = CAPABILITIES["profiles"]
         profile_data = profiles[name]
         profile_name = clean(name)
         class_name = f"{profile_name[0].upper()}{profile_name[1:]}Profile"
@@ -188,7 +188,7 @@ class Profile(ProfileBaseClass):
     For users, who want to provide their own profile.
     """
 
-    def __init__(self, columns: Optional[int] = None, features=None) -> None:
+    def __init__(self, columns: int | None = None, features=None) -> None:
         """Initialize profile."""
         super(Profile, self).__init__()
 

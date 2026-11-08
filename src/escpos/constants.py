@@ -179,7 +179,7 @@ TXT_FONT_B: bytes = SET_FONT(b"\x01")  #: Font type B
 
 # Spacing
 LINESPACING_RESET = ESC + b"2"
-LINESPACING_FUNCS: Dict[int, bytes] = {
+LINESPACING_FUNCS: dict[int, bytes] = {
     60: ESC + b"A",  # line_spacing/60 of an inch, 0 <= line_spacing <= 85
     360: ESC + b"+",  # line_spacing/360 of an inch, 0 <= line_spacing <= 255
     180: ESC + b"3",  # line_spacing/180 of an inch, 0 <= line_spacing <= 255
@@ -211,7 +211,7 @@ BARCODE_WIDTH: bytes = GS + b"w"  #: Barcode Width  [2-6]
 _SET_BARCODE_TYPE = lambda m: GS + b"k" + m.to_bytes()
 
 #: Barcodes for printing function type A
-BARCODE_TYPE_A: Dict[str, bytes] = {
+BARCODE_TYPE_A: dict[str, bytes] = {
     "UPC-A": _SET_BARCODE_TYPE(0),
     "UPC-E": _SET_BARCODE_TYPE(1),
     "EAN13": _SET_BARCODE_TYPE(2),
@@ -224,7 +224,7 @@ BARCODE_TYPE_A: Dict[str, bytes] = {
 
 #: Barcodes for printing function type B
 #: The first 8 are the same barcodes as type A
-BARCODE_TYPE_B: Dict[str, bytes] = {
+BARCODE_TYPE_B: dict[str, bytes] = {
     "UPC-A": _SET_BARCODE_TYPE(65),
     "UPC-E": _SET_BARCODE_TYPE(66),
     "EAN13": _SET_BARCODE_TYPE(67),
@@ -267,7 +267,7 @@ BARCODE_FORMATS = {
     ),
 }
 
-BARCODE_TYPES: Dict[str, Dict[str, bytes]] = {
+BARCODE_TYPES: dict[str, dict[str, bytes]] = {
     "A": BARCODE_TYPE_A,
     "B": BARCODE_TYPE_B,
 }
