@@ -11,8 +11,6 @@ moved to `capabilities` as in `escpos-php by @mike42 <https://github.com/mike42/
 :license: MIT
 """
 
-from typing import Dict
-
 from .types import ConstTxtStyleClass
 
 # Control characters
