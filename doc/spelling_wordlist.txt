@@ -145,3 +145,5 @@ virtualenvs
 viivakoodi
 whitespaces
 xml
+Climacons
+Meteo
