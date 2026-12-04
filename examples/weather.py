@@ -22,6 +22,7 @@ https://web.archive.org/web/2020/https://adamwhitcroft.com/climacons/
 
 import calendar
 import json
+import time
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict
@@ -96,6 +97,7 @@ def forecast(idx: int, data: Dict[str, Any], printer: Escpos) -> None:
     print(day, lo, hi, cond)
     printer.set(font="a", height=2, align="left", bold=False, double_height=False)
     printer.text(day + " \n ")
+    time.sleep(5)  # Sleep to prevent printer buffer overflow
     printer.text("\n")
     printer.image(str(image))
     printer.text(f"low {lo}{DEG}\n")
