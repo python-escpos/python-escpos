@@ -320,6 +320,8 @@ PRINTER_ID_INFO: Dict[str, int] = {
 PRINTER_ID_SINGLE_BYTE_INFO = frozenset(("model_id", "type_id", "version_id"))
 PRINTER_ID_BLOCK_HEADER: bytes = b"\x5f"
 PRINTER_ID_BLOCK_FOOTER: bytes = b"\x00"
+#: Header, at most 80 data bytes and footer.
+PRINTER_ID_BLOCK_MAX_SIZE: int = 82
 
 # Speed command
 SET_PRINT_SPEED: bytes = GS + b"\x28\x4b\x02\x00\x32"

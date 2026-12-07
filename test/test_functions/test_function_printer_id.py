@@ -74,7 +74,18 @@ def test_printer_id_block_without_footer_stops(driver, mocker) -> None:
     """
     read = mocker.patch("escpos.printer.Dummy._read", return_value=b"_TM-T88V")
     assert driver.printer_id("model_name") == b""
-    assert read.call_count == 16
+    assert read.call_count == 11  # 11 reads of 8 bytes pass the 82-byte limit
+
+
+def test_printer_id_block_one_byte_per_read(driver, mocker) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN a full 80-byte block arrives one byte per read
+    THEN read it all up to the NUL footer
+    """
+    data = b"x" * 80
+    mocker.patch("escpos.printer.Dummy._read", side_effect=[bytes((b,)) for b in b"_" + data + b"\x00"])
+    assert driver.printer_id("model_name") == data
 
 
 def test_printer_id_unknown_info(driver) -> None:

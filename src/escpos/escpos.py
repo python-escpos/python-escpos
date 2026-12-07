@@ -67,6 +67,7 @@ from .constants import (
     PRINTER_ID,
     PRINTER_ID_BLOCK_FOOTER,
     PRINTER_ID_BLOCK_HEADER,
+    PRINTER_ID_BLOCK_MAX_SIZE,
     PRINTER_ID_INFO,
     PRINTER_ID_SINGLE_BYTE_INFO,
     QR_ECLEVEL_H,
@@ -1467,7 +1468,7 @@ class Escpos(object, metaclass=ABCMeta):
             - ``manufacturer``: manufacturer name
             - ``model_name``: printer model name
             - ``serial``: serial number
-            - ``fonts``: fonts of language loaded in the printer
+            - ``fonts``: language fonts loaded in the printer
         :param raise_not_valid: Default False.
                                 False to log an error and return ``b""`` on an invalid response.
         :returns: the ID data as bytes, or ``b""`` if the response is not valid.
@@ -1496,16 +1497,14 @@ class Escpos(object, metaclass=ABCMeta):
             raise ValidationError("An attempt to read the printer ID returned an invalid response")
         return b""
 
-    def _read_printer_id_block(self, max_reads: int = 16) -> bytes:
+    def _read_printer_id_block(self) -> bytes:
         """Read a ``GS I`` block response up to its ``NUL`` footer.
 
-        A block can hold up to 80 data bytes, which is more than one read
-        returns on most connections.
-
-        :param max_reads: The most reads to try before giving up.
+        A block can be longer than one read returns, so read until the footer,
+        an empty read, or the largest possible block.
         """
         resp = b""
-        for _ in range(max_reads):
+        while len(resp) < PRINTER_ID_BLOCK_MAX_SIZE:
             chunk = self._read()
             if not chunk:
                 break
