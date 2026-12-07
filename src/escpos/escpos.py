@@ -138,6 +138,9 @@ class Escpos(object, metaclass=ABCMeta):
     #   object -> The connection object (Usb(), Serial(), Network(), etc.)
     _device: Union[Literal[False], Literal[None], object] = False
 
+    #: False when the connection cannot read the answer to ``GS I`` from the printer.
+    _printer_id_supported: bool = True
+
     # sleep time in fragments:
     _sleep_in_fragment_ms: int = 0
 
@@ -1451,8 +1454,14 @@ class Escpos(object, metaclass=ABCMeta):
         The printer answers ``model_id``, ``type_id`` and ``version_id`` with a single byte.
         The other values come back as a block, and this method returns only its data:
         the ``0x5F`` header and the ``NUL`` footer are removed.
+        A printer that has no value for a block, such as no serial number,
+        sends an empty block, and this method returns ``b""`` without an error.
 
         Not every printer supports every value. Check your printer's manual.
+        ``GS I`` is not a real-time command: while the printer is offline,
+        for example with the cover open, it answers only after the error is cleared.
+        A printer that does not answer can make the connection raise its own
+        timeout error, for example on USB or network connections.
 
         Example::
 
@@ -1468,11 +1477,13 @@ class Escpos(object, metaclass=ABCMeta):
             - ``manufacturer``: manufacturer name
             - ``model_name``: printer model name
             - ``serial``: serial number
-            - ``fonts``: language fonts loaded in the printer
+            - ``fonts``: font of the language
         :param raise_not_valid: Default False.
                                 False to log an error and return ``b""`` on an invalid response.
+                                True to tell an invalid response from an empty block.
         :returns: the ID data as bytes, or ``b""`` if the response is not valid.
         :raises: :py:exc:`ValueError` for an unknown ``info``,
+            :py:exc:`NotImplementedError` if the connection cannot read from the printer,
             :py:exc:`~escpos.exceptions.ValidationError` for an invalid response
             when ``raise_not_valid`` is set
         """
@@ -1480,6 +1491,8 @@ class Escpos(object, metaclass=ABCMeta):
             n = PRINTER_ID_INFO[info]
         except KeyError:
             raise ValueError(f"Unknown printer ID info '{info}'. Use one of: {', '.join(PRINTER_ID_INFO)}") from None
+        if not self._printer_id_supported:
+            raise NotImplementedError(f"{type(self).__name__} cannot read the printer ID")
 
         self._raw(PRINTER_ID + bytes((n,)))
 
@@ -1489,12 +1502,16 @@ class Escpos(object, metaclass=ABCMeta):
                 return resp
         else:
             resp = self._read_printer_id_block()
-            if resp.startswith(PRINTER_ID_BLOCK_HEADER) and resp.endswith(PRINTER_ID_BLOCK_FOOTER):
-                return resp[1:-1]
+            if (
+                len(resp) <= PRINTER_ID_BLOCK_MAX_SIZE
+                and resp.startswith(PRINTER_ID_BLOCK_HEADER)
+                and resp.endswith(PRINTER_ID_BLOCK_FOOTER)
+            ):
+                return resp[len(PRINTER_ID_BLOCK_HEADER) : -len(PRINTER_ID_BLOCK_FOOTER)]
 
-        logging.error("Invalid printer ID data: Couldn't get a valid printer response.")
+        logging.error("Invalid printer ID data for '%s': %r", info, resp)
         if raise_not_valid:
-            raise ValidationError("An attempt to read the printer ID returned an invalid response")
+            raise ValidationError(f"An attempt to read the printer ID '{info}' returned an invalid response: {resp!r}")
         return b""
 
     def _read_printer_id_block(self) -> bytes:

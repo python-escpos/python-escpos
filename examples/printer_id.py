@@ -18,7 +18,10 @@ def main() -> None:
     p = Usb(0x0416, 0x5011, profile="TM-T88II")
 
     for info in get_args(PrinterIdInfo):
-        print(f"{info}: {p.printer_id(info)!r}")
+        try:
+            print(f"{info}: {p.printer_id(info)!r}")
+        except Exception as e:  # e.g. a timeout when the printer does not support it
+            print(f"{info}: failed ({e!r})")
 
 
 if __name__ == "__main__":

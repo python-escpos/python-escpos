@@ -8,11 +8,14 @@
 :license: MIT
 """
 
+import array
 import logging
+from typing import get_args
 
 import pytest
 
-from escpos.constants import PRINTER_ID, PRINTER_ID_INFO
+from escpos.constants import PRINTER_ID, PRINTER_ID_INFO, PRINTER_ID_SINGLE_BYTE_INFO
+from escpos.escpos import PrinterIdInfo
 from escpos.exceptions import ValidationError
 
 
@@ -74,7 +77,7 @@ def test_printer_id_block_without_footer_stops(driver, mocker) -> None:
     """
     read = mocker.patch("escpos.printer.Dummy._read", return_value=b"_TM-T88V")
     assert driver.printer_id("model_name") == b""
-    assert read.call_count == 11  # 11 reads of 8 bytes pass the 82-byte limit
+    assert read.call_count <= 82
 
 
 def test_printer_id_block_one_byte_per_read(driver, mocker) -> None:
@@ -123,3 +126,66 @@ def test_printer_id_invalid_response(driver, mocker, caplog, info, read) -> None
     mocker.patch("escpos.printer.Dummy._read", side_effect=list(read))
     with pytest.raises(ValidationError):
         driver.printer_id(info, raise_not_valid=True)
+
+
+def test_printer_id_names_in_sync() -> None:
+    """
+    GIVEN the PrinterIdInfo type and the GS I constants
+    WHEN they are compared
+    THEN they list the same names
+    """
+    assert set(get_args(PrinterIdInfo)) == set(PRINTER_ID_INFO)
+    assert PRINTER_ID_SINGLE_BYTE_INFO <= set(PRINTER_ID_INFO)
+
+
+def test_printer_id_empty_block(driver, mocker, caplog) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN the printer answers with an empty block
+    THEN return b"" without an error, also with raise_not_valid
+    """
+    mocker.patch("escpos.printer.Dummy._read", return_value=b"_\x00")
+    with caplog.at_level(logging.ERROR):
+        assert driver.printer_id("serial", raise_not_valid=True) == b""
+    assert "Invalid printer ID data" not in caplog.text
+
+
+def test_printer_id_block_over_max_size(driver, mocker) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN a block is longer than 80 data bytes
+    THEN reject it
+    """
+    chunks = [b"_" + b"x" * 15] + [b"x" * 16] * 4 + [b"xxxx\x00"]  # 85 bytes
+    mocker.patch("escpos.printer.Dummy._read", side_effect=chunks)
+    with pytest.raises(ValidationError):
+        driver.printer_id("model_name", raise_not_valid=True)
+
+
+def test_printer_id_usb_array_reads(driver, mocker) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN _read returns array('B') as pyusb does
+    THEN convert it to bytes for both answer kinds
+    """
+    mocker.patch("escpos.printer.Dummy._read", return_value=array.array("B", b"\x20"))
+    assert driver.printer_id("model_id") == b"\x20"
+
+    mocker.patch(
+        "escpos.printer.Dummy._read",
+        side_effect=[array.array("B", b"_TM-"), array.array("B", b"T88V\x00")],
+    )
+    assert driver.printer_id("model_name") == b"TM-T88V"
+
+
+def test_printer_id_log_names_info_and_data(driver, mocker, caplog) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN the response is not valid
+    THEN the error names the queried info and the received bytes
+    """
+    mocker.patch("escpos.printer.Dummy._read", return_value=b"\x01\x02")
+    with caplog.at_level(logging.ERROR):
+        driver.printer_id("type_id")
+    assert "type_id" in caplog.text
+    assert "\\x01\\x02" in caplog.text

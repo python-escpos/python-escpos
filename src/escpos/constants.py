@@ -11,7 +11,7 @@ moved to `capabilities` as in `escpos-php by @mike42 <https://github.com/mike42/
 :license: MIT
 """
 
-from typing import Dict
+from typing import Dict, FrozenSet
 
 from .types import ConstTxtStyleClass
 
@@ -317,7 +317,7 @@ PRINTER_ID_INFO: Dict[str, int] = {
     "fonts": 69,
 }
 #: Info values answered with one byte instead of a block.
-PRINTER_ID_SINGLE_BYTE_INFO = frozenset(("model_id", "type_id", "version_id"))
+PRINTER_ID_SINGLE_BYTE_INFO: FrozenSet[str] = frozenset(("model_id", "type_id", "version_id"))
 PRINTER_ID_BLOCK_HEADER: bytes = b"\x5f"
 PRINTER_ID_BLOCK_FOOTER: bytes = b"\x00"
 #: Header, at most 80 data bytes and footer.

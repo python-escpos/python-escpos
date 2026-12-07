@@ -14,7 +14,7 @@ import tempfile
 from typing import Literal, Optional, Type, Union
 
 from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
-from ..escpos import Escpos, PrinterIdInfo
+from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
 
 #: keeps track if the pycups dependency could be loaded (:py:class:`escpos.printer.CupsPrinter`)
@@ -74,6 +74,9 @@ class CupsPrinter(Escpos):
         :parts: 1
 
     """
+
+    # _read() reports the state of the printer from CUPS, not its answer.
+    _printer_id_supported = False
 
     @staticmethod
     def is_usable() -> bool:
@@ -191,16 +194,6 @@ class CupsPrinter(Escpos):
         """
         self.tmpfile.close()
         self.pending_job = False
-
-    def printer_id(self, info: PrinterIdInfo = "model_id", raise_not_valid: bool = False) -> bytes:
-        """Not supported: CUPS cannot read data back from the printer.
-
-        ``_read()`` here only reports the state of the print queue,
-        so it cannot answer the ``GS I`` command.
-
-        :raises: :py:exc:`NotImplementedError`
-        """
-        raise NotImplementedError("CUPS printers cannot read the printer ID")
 
     def _read(self) -> bytes:
         """Return the byte corresponding to the RT status response.
