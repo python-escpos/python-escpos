@@ -64,6 +64,10 @@ from .constants import (
     PANEL_BUTTON_ON,
     PAPER_FULL_CUT,
     PAPER_PART_CUT,
+    PRINTER_ID,
+    PRINTER_ID_BLOCK_FOOTER,
+    PRINTER_ID_BLOCK_HEADER,
+    PRINTER_ID_INFO,
     QR_ECLEVEL_H,
     QR_ECLEVEL_L,
     QR_ECLEVEL_M,
@@ -1435,6 +1439,76 @@ class Escpos(object, metaclass=ABCMeta):
             return 2
         # not reached
         return 0
+
+    def printer_id(self, info: str = "model_id", raise_not_valid: bool = False) -> bytes:
+        r"""Query the printer for its ID with the ``GS I`` command.
+
+        The printer answers ``model_id``, ``type_id`` and ``version_id`` with a single byte.
+        The other values come back as a block, and this method returns only its data:
+        the ``0x5F`` header and the ``NUL`` footer are removed.
+
+        Not every printer supports every value. Check your printer's manual.
+
+        Example::
+
+            p.printer_id("model_name")  # b'TM-T88V'
+            p.printer_id("model_id")  # b'\x20'
+
+        :param info: The ID to query. One of:
+
+            - ``model_id``: printer model ID (one byte)
+            - ``type_id``: type ID (one byte)
+            - ``version_id``: version ID (one byte)
+            - ``firmware``: firmware version
+            - ``manufacturer``: manufacturer name
+            - ``model_name``: printer model name
+            - ``serial``: serial number
+            - ``fonts``: fonts of language loaded in the printer
+        :param raise_not_valid: Default False.
+                                False to log an error and return ``b""`` on an invalid response.
+        :returns: the ID data as bytes, or ``b""`` if the response is not valid.
+        :raises: :py:exc:`ValueError` for an unknown ``info``,
+            :py:exc:`~escpos.exceptions.ValidationError` for an invalid response
+            when ``raise_not_valid`` is set
+        """
+        try:
+            n = PRINTER_ID_INFO[info]
+        except KeyError:
+            raise ValueError(f"Unknown printer ID info '{info}'. Use one of: {', '.join(PRINTER_ID_INFO)}") from None
+
+        self._raw(PRINTER_ID + bytes((n,)))
+
+        if n < 0x20:
+            resp = bytes(self._read())
+            if len(resp) == 1:
+                return resp
+        else:
+            resp = self._read_printer_id_block()
+            if resp.startswith(PRINTER_ID_BLOCK_HEADER) and resp.endswith(PRINTER_ID_BLOCK_FOOTER):
+                return resp[1:-1]
+
+        logging.error("Invalid printer ID data: Couldn't get a valid printer response.")
+        if raise_not_valid:
+            raise ValidationError("An attempt to read the printer ID returned an invalid response")
+        return b""
+
+    def _read_printer_id_block(self, max_reads: int = 16) -> bytes:
+        """Read a ``GS I`` block response up to its ``NUL`` footer.
+
+        A block can hold up to 80 data bytes, which is more than one read
+        returns on most connections.
+
+        :param max_reads: The most reads to try before giving up.
+        """
+        resp = b""
+        for _ in range(max_reads):
+            chunk = self._read()
+            if not chunk:
+                break
+            resp += bytes(chunk)
+            if PRINTER_ID_BLOCK_FOOTER in resp:
+                return resp[: resp.index(PRINTER_ID_BLOCK_FOOTER) + 1]
+        return resp
 
     def target(self, type: str = "ROLL") -> None:
         """Select where to print to.
