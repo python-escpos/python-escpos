@@ -97,6 +97,10 @@ def instance():
     return printer.Dummy()
 
 
-def test_center_not_implementer(instance: printer.Dummy) -> None:
-    with pytest.raises(NotImplementedError):
-        instance.qr("test", center=True, native=True)
+def test_center_native(instance: printer.Dummy) -> None:
+    instance.qr("test", center=True, native=True)
+    expected = (
+        b"\x1b@\x1ba\x01\x1d(k\x04\x001A2\x00\x1d(k\x03\x001C\x03\x1d(k"
+        b"\x03\x001E0\x1d(k\x07\x001P0test\x1d(k\x03\x001Q0\x1b@"
+        )
+    assert instance.output == expected
