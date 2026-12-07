@@ -68,6 +68,7 @@ from .constants import (
     PRINTER_ID_BLOCK_FOOTER,
     PRINTER_ID_BLOCK_HEADER,
     PRINTER_ID_INFO,
+    PRINTER_ID_SINGLE_BYTE_INFO,
     QR_ECLEVEL_H,
     QR_ECLEVEL_L,
     QR_ECLEVEL_M,
@@ -118,6 +119,9 @@ SW_BARCODE_NAMES = {
 }
 
 Alignment = Union[Literal["center", "left", "right", "justify"], str]
+PrinterIdInfo = Literal[
+    "model_id", "type_id", "version_id", "firmware", "manufacturer", "model_name", "serial", "fonts"
+]
 
 
 class Escpos(object, metaclass=ABCMeta):
@@ -1440,7 +1444,7 @@ class Escpos(object, metaclass=ABCMeta):
         # not reached
         return 0
 
-    def printer_id(self, info: str = "model_id", raise_not_valid: bool = False) -> bytes:
+    def printer_id(self, info: PrinterIdInfo = "model_id", raise_not_valid: bool = False) -> bytes:
         r"""Query the printer for its ID with the ``GS I`` command.
 
         The printer answers ``model_id``, ``type_id`` and ``version_id`` with a single byte.
@@ -1478,7 +1482,7 @@ class Escpos(object, metaclass=ABCMeta):
 
         self._raw(PRINTER_ID + bytes((n,)))
 
-        if n < 0x20:
+        if info in PRINTER_ID_SINGLE_BYTE_INFO:
             resp = bytes(self._read())
             if len(resp) == 1:
                 return resp

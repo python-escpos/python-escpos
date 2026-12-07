@@ -201,3 +201,13 @@ def test_close(lpprinter, caplog, mocker):
 
     assert "Closing" in caplog.text
     assert lpprinter._device is False
+
+
+def test_printer_id_not_supported(lpprinter) -> None:
+    """
+    GIVEN a lp printer object
+    WHEN the printer ID is queried
+    THEN raise NotImplementedError, because the queue state is not a printer ID
+    """
+    with pytest.raises(NotImplementedError):
+        lpprinter.printer_id("model_id")

@@ -15,7 +15,7 @@ import sys
 from typing import Literal, Optional, Union
 
 from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
-from ..escpos import Escpos
+from ..escpos import Escpos, PrinterIdInfo
 from ..exceptions import DeviceNotFoundError
 
 
@@ -150,6 +150,16 @@ class LP(Escpos):
                 logging.error("LP printing %s not available", self.printer_name)
                 return
         logging.info("LP printer enabled")
+
+    def printer_id(self, info: PrinterIdInfo = "model_id", raise_not_valid: bool = False) -> bytes:
+        """Not supported: LP cannot read data back from the printer.
+
+        ``_read()`` here only reports the state of the print queue,
+        so it cannot answer the ``GS I`` command.
+
+        :raises: :py:exc:`NotImplementedError`
+        """
+        raise NotImplementedError("LP printers cannot read the printer ID")
 
     def _read(self) -> bytes:
         """Return the byte corresponding to the RT status response.

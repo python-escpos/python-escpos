@@ -66,6 +66,17 @@ def test_printer_id_block_over_several_reads(driver, mocker) -> None:
     assert driver.printer_id("model_name") == b"EPSON TM-T88V Receipt Printer"
 
 
+def test_printer_id_block_without_footer_stops(driver, mocker) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN a block response never sends its NUL footer
+    THEN stop after a bounded number of reads and return b""
+    """
+    read = mocker.patch("escpos.printer.Dummy._read", return_value=b"_TM-T88V")
+    assert driver.printer_id("model_name") == b""
+    assert read.call_count == 16
+
+
 def test_printer_id_unknown_info(driver) -> None:
     """
     GIVEN a dummy printer object
@@ -73,7 +84,7 @@ def test_printer_id_unknown_info(driver) -> None:
     THEN raise ValueError and send nothing
     """
     with pytest.raises(ValueError, match="Unknown printer ID info"):
-        driver.printer_id("color")
+        driver.printer_id("color")  # type: ignore[arg-type]
     assert driver.output == b""
 
 
