@@ -183,9 +183,13 @@ class Usb(Escpos):
         self.device.write(self.out_ep, msg, self.timeout)
 
     def _read(self) -> bytes:
-        """Read a data buffer and return it to the caller."""
+        """Read a data buffer and return it to the caller.
+
+        The buffer is as large as the biggest bulk packet (512 bytes), because
+        libusb reports an overflow when a packet does not fit into it.
+        """
         assert self.device
-        return self.device.read(self.in_ep, 16)
+        return self.device.read(self.in_ep, 512)
 
     @dependency_usb
     def close(self) -> None:
