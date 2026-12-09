@@ -1,0 +1,6 @@
+# Request a review from the dev team on every pull request.
+# Code owners need write access to the repository, otherwise GitHub skips the entry.
+*                    @python-escpos/dev
+
+# Changes to this file stay with the maintainer.
+/.github/CODEOWNERS  @patkan
