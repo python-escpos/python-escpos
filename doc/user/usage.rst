@@ -227,7 +227,7 @@ printed with its letters apart and in reverse order
 (see `issue #633 <https://github.com/python-escpos/python-escpos/issues/633>`_).
 
 Printing the text as an image works on any printer that can print images.
-For example, `khatt <https://github.com/DrEssam97/khatt>`_ (``pip install khatt``)
+For example, `khatt <https://github.com/DrEssam97/khatt>`_ (``pip install "khatt>=0.10"``)
 draws Arabic text with its letters joined and in the right order, without any
 system libraries.
 Its ``receipt_image()`` lays out a whole receipt at the printer's width:
@@ -254,7 +254,8 @@ Its ``receipt_image()`` lays out a whole receipt at the printer's width:
    p.cut()
 
 Each row is a line of text or an ``(item, price)`` pair, and ``"---"`` draws a
-divider. ``width`` also takes ``"80mm"`` (576 dots) or ``"58mm"`` (384 dots).
+divider. ``width`` must not be wider than the printer prints, which is
+``media.width.pixels`` in its profile.
 For other layouts, ``khatt.caption_image()`` draws any text as an image.
 
 Resolving bus timeout issues during printing images
