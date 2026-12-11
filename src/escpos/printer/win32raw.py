@@ -66,6 +66,9 @@ class Win32Raw(Escpos):
 
     """
 
+    # The Windows spooler cannot read from the printer.
+    _printer_id_supported = False
+
     @staticmethod
     def is_usable() -> bool:
         """Indicate whether this printer class is usable.

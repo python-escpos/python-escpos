@@ -52,6 +52,9 @@ class LP(Escpos):
 
     """
 
+    # _read() reports the state of the print queue, not the printer's answer.
+    _printer_id_supported = False
+
     @staticmethod
     def is_usable() -> bool:
         """Indicate whether this printer class is usable.

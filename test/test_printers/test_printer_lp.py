@@ -201,3 +201,15 @@ def test_close(lpprinter, caplog, mocker):
 
     assert "Closing" in caplog.text
     assert lpprinter._device is False
+
+
+def test_printer_id_not_supported(lpprinter, mocker) -> None:
+    """
+    GIVEN a lp printer object
+    WHEN the printer ID is queried
+    THEN raise NotImplementedError before sending anything
+    """
+    raw = mocker.patch.object(lpprinter, "_raw")
+    with pytest.raises(NotImplementedError):
+        lpprinter.printer_id("model_id")
+    raw.assert_not_called()

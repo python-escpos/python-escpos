@@ -14,6 +14,7 @@ changes
   unrelated ``escpos`` package
 - fix the weather forecast example: replace the discontinued Dark Sky API
   with Open-Meteo (no API key needed) and update the Climacons links
+- add ``printer_id()`` to query the printer ID with the ``GS I`` command
 
 contributors
 ^^^^^^^^^^^^
