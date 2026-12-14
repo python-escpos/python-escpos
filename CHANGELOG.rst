@@ -14,8 +14,13 @@ changes
   unrelated ``escpos`` package
 - fix the weather forecast example: replace the discontinued Dark Sky API
   with Open-Meteo (no API key needed) and update the Climacons links
-- lower the default ``fragment_height`` of ``image()`` from 960 to 72 so that
-  image data fits better in small printer receive buffers
+- lower the default ``fragment_height`` of ``image()`` from 960 to 72, so each
+  fragment is about 13 times smaller. Images taller than 72 rows, including
+  software barcodes and QR codes, are now sent in more fragments, and a sleep
+  set with ``set_sleep_in_fragment()`` runs after each of them.
+  Pass ``fragment_height=960`` to get the old behavior.
+- dither an image before splitting it into fragments, so the fragment
+  boundaries no longer show as lines in shaded images
 
 contributors
 ^^^^^^^^^^^^
