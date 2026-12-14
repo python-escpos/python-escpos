@@ -210,7 +210,7 @@ class Escpos(object, metaclass=ABCMeta):
         high_density_vertical: bool = True,
         high_density_horizontal: bool = True,
         impl: str = "bitImageRaster",
-        fragment_height: int = 960,
+        fragment_height: int = 72,
         center: bool = False,
     ) -> None:
         """Print an image.
@@ -235,7 +235,10 @@ class Escpos(object, metaclass=ABCMeta):
         :param high_density_vertical: print in high density in vertical direction *default:* True
         :param high_density_horizontal: print in high density in horizontal direction *default:* True
         :param impl: choose image printing mode between `bitImageRaster`, `graphics` or `bitImageColumn`
-        :param fragment_height: Images larger than this will be split into multiple fragments *default:* 960
+        :param fragment_height: Images larger than this will be split into multiple fragments. Keep it low,
+            since many printers have a receive buffer of only a few kilobytes. 72 is a multiple of 24, which
+            `bitImageColumn` needs, and not a multiple of 48, which makes some printers print garbage with
+            `bitImageRaster` *default:* 72
         :param center: Center image horizontally *default:* False
 
         """

@@ -268,3 +268,17 @@ def test_none_width_tall_image_falls_back_to_print_anyways() -> None:
 
     instance.image(Image.new("RGB", (10, 200)), fragment_height=100)
     assert instance.output != b""
+
+
+def test_default_fragment_height() -> None:
+    """Tall images are split into fragments of 72 rows by default (issue #822)."""
+    instance = printer.Dummy()
+    instance.image(Image.new("RGB", (8, 200), (0, 0, 0)))
+
+    # GS v 0 header: m, then xL xH (width in bytes) and yL yH (height in rows)
+    heights = [
+        int.from_bytes(instance.output[i + 6 : i + 8], "little")
+        for i in range(len(instance.output))
+        if instance.output.startswith(b"\x1dv0", i)
+    ]
+    assert heights == [72, 72, 56]

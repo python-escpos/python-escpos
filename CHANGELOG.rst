@@ -14,6 +14,8 @@ changes
   unrelated ``escpos`` package
 - fix the weather forecast example: replace the discontinued Dark Sky API
   with Open-Meteo (no API key needed) and update the Climacons links
+- lower the default ``fragment_height`` of ``image()`` from 960 to 72 so that
+  image data fits better in small printer receive buffers
 
 contributors
 ^^^^^^^^^^^^
