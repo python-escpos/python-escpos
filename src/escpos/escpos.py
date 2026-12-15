@@ -1559,8 +1559,8 @@ class Escpos(object, metaclass=ABCMeta):
     def set_persistent_print_quality(self, *, density: int | None = None, speed: int | None = None) -> None:
         """Save print density and speed with Epson GS ( E Function 5.
 
-        This enters user setting mode, writes only the supplied settings, checks
-        their readback, then leaves setting mode and resets the printer. Call
+        This enters user setting mode, writes only the supplied settings, reads
+        them back to verify, then leaves setting mode and resets the printer. Call
         only while printing is stopped and the receive/print buffers are empty.
         Do not call for every receipt: the values survive power cycles.
 
@@ -1583,7 +1583,7 @@ class Escpos(object, metaclass=ABCMeta):
             Omitted parameters remain unchanged; supply at least one parameter.
         :raises ValueError: If a level is invalid or no setting is supplied.
         :raises NotImplementedError: If the transport cannot return raw setting replies.
-        :raises ValidationError: If entering setting mode or readback validation fails.
+        :raises ValidationError: If entering setting mode or verifying the saved values fails.
         """
         values = {}
         for name, level in (("density", density), ("speed", speed)):
