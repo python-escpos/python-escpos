@@ -10,7 +10,7 @@
 import pytest
 
 import escpos.printer as printer
-from escpos.constants import QR_ECLEVEL_H, QR_MODEL_1
+from escpos.constants import QR_ECLEVEL_H, QR_MODEL_1, TXT_STYLE
 
 
 def test_defaults() -> None:
@@ -100,7 +100,26 @@ def instance():
 def test_center_native(instance: printer.Dummy) -> None:
     instance.qr("test", center=True, native=True)
     expected = (
-        b"\x1b@\x1ba\x01\x1d(k\x04\x001A2\x00\x1d(k\x03\x001C\x03\x1d(k"
-        b"\x03\x001E0\x1d(k\x07\x001P0test\x1d(k\x03\x001Q0\x1b@"
+        b"\x1ba\x01\x1d(k\x04\x001A2\x00\x1d(k\x03\x001C\x03\x1d(k"
+        b"\x03\x001E0\x1d(k\x07\x001P0test\x1d(k\x03\x001Q0"
+        b"\x1b\x61\x00"
+        )
+    assert instance.output == expected
+
+
+def test_bold_after_center(instance: printer.Dummy) -> None:
+    instance.set(bold=True)
+    instance.text("boldtest")
+    instance.ln()
+    instance.qr("test", center=True, native=True)
+    instance.text("still bold")
+    expected = (
+        b"\x1b\x45\x01"  # Bold font ON
+        b"\x1bt\x00" #Character code Selection
+        b"boldtest\n"
+        b"\x1ba\x01\x1d(k\x04\x001A2\x00\x1d(k\x03\x001C\x03\x1d(k"
+        b"\x03\x001E0\x1d(k\x07\x001P0test\x1d(k\x03\x001Q0"+
+        b"\x1b\x61\x00"
+        b"still bold"
         )
     assert instance.output == expected

@@ -14,6 +14,7 @@ changes
   unrelated ``escpos`` package
 - fix the weather forecast example: replace the discontinued Dark Sky API
   with Open-Meteo (no API key needed) and update the Climacons links
+- implemented Center QR with native rendering
 
 contributors
 ^^^^^^^^^^^^

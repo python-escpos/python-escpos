@@ -338,7 +338,7 @@ class Escpos(object, metaclass=ABCMeta):
             by all printers).
         :param native: True to render the code on the printer, False to render the code as an image and send it to the
             printer (Default)
-        :param center: Centers the code. When using native, resets text properties (set(...)). *default:* False
+        :param center: Centers the code. With native, the alignment is reset to left afterwards. *default:* False
         :param impl: Image-printing-implementation, refer to :meth:`.image()` for details
         :param image_arguments: arguments passed to :meth:`.image()`.
             Replaces `impl` and `center`. If `impl` or `center` are set, they will overwrite `image_arguments`.
@@ -390,7 +390,6 @@ class Escpos(object, metaclass=ABCMeta):
             return
 
         if center:
-            self._raw(ESC + int.to_bytes(64))
             self._raw(TXT_STYLE["align"]["center"])
 
         # Native 2D code printing
@@ -406,7 +405,7 @@ class Escpos(object, metaclass=ABCMeta):
         self._send_2d_code_data(int.to_bytes(81), cn, b"", b"0")
 
         if center:
-            self._raw(ESC + int.to_bytes(64))
+            self._raw(TXT_STYLE["align"]["left"])
 
     def _send_2d_code_data(self, fn, cn, data, m=b"") -> None:
         """Calculate and send correct data length for`GS ( k`.
