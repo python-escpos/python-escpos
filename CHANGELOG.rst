@@ -12,6 +12,8 @@ changes
   lookup and does not switch the active printer font
 - document that the package should be installed as ``python-escpos``, not the
   unrelated ``escpos`` package
+- fix the weather forecast example: replace the discontinued Dark Sky API
+  with Open-Meteo (no API key needed) and update the Climacons links
 
 contributors
 ^^^^^^^^^^^^
