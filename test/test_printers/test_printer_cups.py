@@ -199,3 +199,15 @@ def test_read(cupsprinter, mocker, state, expected) -> None:
     cupsprinter.printer_name = "test_printer"
 
     assert cupsprinter._read() == expected
+
+
+def test_printer_id_not_supported(cupsprinter, mocker) -> None:
+    """
+    GIVEN a cups printer object
+    WHEN the printer ID is queried
+    THEN raise NotImplementedError before sending anything
+    """
+    raw = mocker.patch.object(cupsprinter, "_raw")
+    with pytest.raises(NotImplementedError):
+        cupsprinter.printer_id("model_id")
+    raw.assert_not_called()
