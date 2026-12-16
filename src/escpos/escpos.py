@@ -210,7 +210,7 @@ class Escpos(object, metaclass=ABCMeta):
         high_density_vertical: bool = True,
         high_density_horizontal: bool = True,
         impl: str = "bitImageRaster",
-        fragment_height: int = 960,
+        fragment_height: int = 72,
         center: bool = False,
     ) -> None:
         """Print an image.
@@ -235,14 +235,18 @@ class Escpos(object, metaclass=ABCMeta):
         :param high_density_vertical: print in high density in vertical direction *default:* True
         :param high_density_horizontal: print in high density in horizontal direction *default:* True
         :param impl: choose image printing mode between `bitImageRaster`, `graphics` or `bitImageColumn`
-        :param fragment_height: Images larger than this will be split into multiple fragments *default:* 960
+        :param fragment_height: Images taller than this are sent in fragments of this many rows, which keeps
+            each fragment small for the printer's receive buffer. The sleep set with
+            :meth:`.set_sleep_in_fragment()` runs after each fragment. *default:* 72
         :param center: Center image horizontally *default:* False
 
         """
         im = EscposImage(img_source)
 
         if im.height > fragment_height:
-            fragments = im.split(fragment_height)
+            # Dither the whole image once, so the dithering does not restart
+            # at the top of each fragment and leave a line there.
+            fragments = EscposImage(im.dithered()).split(fragment_height)
             for fragment in fragments:
                 self.image(
                     fragment,
