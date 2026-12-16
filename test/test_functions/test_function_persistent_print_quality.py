@@ -160,3 +160,29 @@ def test_read_error_still_exits_setting_mode(printer, mocker):
     with pytest.raises(TimeoutError):
         printer.set_persistent_print_quality(density=6)
     assert printer.output.endswith(QUERY_DENSITY + EXIT)
+
+
+@pytest.mark.parametrize("notice, error", [(b"7 unexpected\x00", ValidationError), (b"7 \x00", OSError)])
+def test_exit_failure_keeps_original_error(printer, mocker, caplog, notice, error):
+    """Report the original error and log the exit failure when the connection drops."""
+    responses(mocker, printer, [notice])
+
+    def raw(command):
+        if command == EXIT:
+            raise ConnectionError("exit failed")
+        if command.startswith(b"\x1d(E\x04\x00\x05"):
+            raise OSError("write failed")
+
+    mocker.patch.object(printer, "_raw", side_effect=raw)
+    with pytest.raises(error) as caught:
+        printer.set_persistent_print_quality(density=6)
+    assert "exit failed" not in str(caught.value)
+    assert "Could not leave user setting mode" in caplog.text
+
+
+def test_exit_failure_without_prior_error_is_raised(printer, mocker):
+    """Do not report success when the printer may still be in setting mode."""
+    responses(mocker, printer, [b"7 \x00", reply(5, 6)])
+    mocker.patch.object(printer, "_raw", side_effect=[None, None, None, None, ConnectionError("exit failed")])
+    with pytest.raises(ConnectionError):
+        printer.set_persistent_print_quality(density=6)
