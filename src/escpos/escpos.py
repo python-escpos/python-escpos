@@ -1596,6 +1596,7 @@ class Escpos(object, metaclass=ABCMeta):
         if not values:
             raise ValueError("Supply density or speed")
         self._check_persistent_print_quality_support()
+        exit_command = GS + b"(E\x04\x00\x02OUT"
         self.hw("INIT")
         try:
             self._raw(GS + b"(E\x03\x00\x01IN")
@@ -1608,8 +1609,14 @@ class Escpos(object, metaclass=ABCMeta):
             for number, expected in values.items():
                 if self._query_customized_setting(number) != expected:
                     raise ValidationError("Customized setting readback did not match")
-        finally:
-            self._raw(GS + b"(E\x04\x00\x02OUT")
+        except BaseException:
+            try:
+                self._raw(exit_command)
+            except Exception:
+                # Keep the original error visible, e.g. when the connection dropped.
+                logger.exception("Could not leave user setting mode")
+            raise
+        self._raw(exit_command)
 
 
 class EscposIO:
