@@ -88,8 +88,10 @@ def test_close_on_reopen(win32rawprinter, mocker):
     THEN check the close method is called if _device
     """
     # The _win32typing.PyPrinterHANDLE object is unreachable, so we have to mock it
-    PyPrinterHANDLE = mocker.Mock()
-    PyPrinterHANDLE.return_value = 0  # Accepts 0 or None as return value
+    # Return a truthy object, as a real handle would be, so the instance does not
+    # keep a falsy value that close() could try to release later.
+    handle = mocker.Mock(name="PyPrinterHANDLE")
+    PyPrinterHANDLE = mocker.Mock(return_value=handle)
 
     # Replace the contents of Win32Raw.printers to accept test_printer as a system's printer name
     mocker.patch("escpos.printer.Win32Raw.printers", new={"test_printer": "Test"})
@@ -105,11 +107,16 @@ def test_close_on_reopen(win32rawprinter, mocker):
     mocker.patch("win32print.ClosePrinter")
 
     spy = mocker.spy(win32rawprinter, "close")
-    # Simulate a reopen before close
-    win32rawprinter._device = True
-    win32rawprinter.open()
+    try:
+        # Simulate a reopen before close
+        win32rawprinter._device = True
+        win32rawprinter.open()
 
-    spy.assert_called_once()
+        spy.assert_called_once()
+    finally:
+        # Reset the state while the mocks are still active, so that __del__
+        # does not call close() on a leftover value after the mocks are removed
+        win32rawprinter._device = False
 
 
 def test_close(win32rawprinter, caplog, mocker):
