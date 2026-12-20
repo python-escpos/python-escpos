@@ -17,7 +17,10 @@ from PIL import Image
 from escpos.printer import Dummy
 
 
-def test_image() -> None:
+# qrcode picks the mask pattern itself, and 8.3 changed how it scores them, so
+# the same data can give a different code. Pin the mask that 8.2 chose for "1".
+@mock.patch("qrcode.QRCode.best_mask_pattern", return_value=2)
+def test_image(best_mask_pattern: mock.Mock) -> None:
     """Test QR as image"""
     instance = Dummy()
     image_arguments = {
