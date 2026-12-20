@@ -17,6 +17,15 @@ import pytest
 from escpos.constants import PRINTER_ID, PRINTER_ID_INFO, PRINTER_ID_SINGLE_BYTE_INFO
 from escpos.escpos import PrinterIdInfo
 from escpos.exceptions import ValidationError
+from escpos.printer import Dummy
+
+
+@pytest.fixture
+def driver() -> Dummy:
+    """Dummy printer that allows printer_id(), so the tests can mock _read()."""
+    d = Dummy()
+    d._printer_id_supported = True
+    return d
 
 
 @pytest.mark.parametrize("info, resp", [("model_id", b"\x20"), ("type_id", b"\x02"), ("version_id", b"\x08")])
