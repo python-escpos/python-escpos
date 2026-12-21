@@ -19,7 +19,7 @@ changes
 ^^^^^^^
 - drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
 - raise the minimum versions of Pillow, qrcode and python-barcode
-- drop the dependencies on ``six`` and ``mock``
+- drop the dependency on ``six``
 - replace ``appdirs`` with ``platformdirs``
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
@@ -30,18 +30,21 @@ changes
   in the ``CupsPrinter``, ``LP``, ``File`` and ``Dummy`` connectors and
   validate the format of the printer responses
 - Win32Raw: support Windows shared printers
-- center QR codes with native rendering
+- center QR codes with native rendering, which used to raise
+  ``NotImplementedError``; the alignment is reset to left afterwards
 - add a configurable sleep between image fragments to prevent USB timeouts
 - ``bitImageColumn`` no longer splits images into fragments,
-  as the command already sends the image in chunks
+  as the command already sends the image in chunks, and it sets the
+  line spacing to 0 while printing
 - preserve centering when splitting tall images into fragments
 - fall back to printing when the media width is ``None`` instead of crashing
 - reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``)
-- fix the CLI for some connectors
+- fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
+  from a configuration file
 - fix wrong font choices in the CLI
 - fix missing spaces in the error messages of the connectors
 - route library diagnostics through ``logging`` instead of ``print``
-- only call ``logging.basicConfig`` when no logging is configured
+- only call ``logging.basicConfig()`` when ``ESCPOS_CAPABILITIES_DEBUG`` is set
 - use ``Optional`` types in the ``__exit__`` methods
 - clarify that the ``block_text()`` font parameter is only used for column
   lookup and does not switch the active printer font
@@ -52,7 +55,8 @@ changes
 - document how to pick one of several identical USB printers by serial number,
   and pass the endpoints of the generic USB example as keywords
 - document how to print Arabic text and Arabic receipts as images
-- add examples for software columns, text capabilities and more
+- add examples for software columns, text capabilities, font variations,
+  ``block_text()`` and a receipt
 - run the examples with ``uv`` and PEP 723 inline script metadata
 - improve the documentation of profiles, ``set()`` width and height,
   and the Star TSP100 family
@@ -62,11 +66,13 @@ changes
 - move the tox and coverage configuration to ``pyproject.toml``
 - use ``ruff`` for linting and formatting instead of ``flake8``, ``isort`` and ``black``
 - use ``uv`` for the development workflow
+- pass the arguments of ``tox`` on to ``pytest`` to select tests
+- request reviews automatically with a ``CODEOWNERS`` file
 
 contributors
 ^^^^^^^^^^^^
 - Patrick Kanzler
-- Benito López
+- belono
 - Hasan Sezer Taşan
 - dalpil
 - DeimElias
