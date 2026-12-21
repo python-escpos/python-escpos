@@ -57,7 +57,44 @@ look like:
 
 ::
 
-    p = printer.Usb(0x2730, 0x0fff, 0, 0x81, 0x02)
+    p = printer.Usb(0x2730, 0x0fff, in_ep=0x81, out_ep=0x02)
+
+**Several printers of the same model**
+
+When two printers share the same "Vendor ID" and "Product ID", pick one by its
+USB serial number. Anything in ``usb_args`` is passed on to ``usb.core.find()``
+of `PyUSB <https://github.com/pyusb/pyusb>`_, which compares it with the device's
+attributes:
+
+::
+
+    p1 = printer.Usb(0x04b8, 0x0202, usb_args={"serial_number": "4E334A0012345"})
+    p2 = printer.Usb(0x04b8, 0x0202, usb_args={"serial_number": "4E334A0067890"})
+
+To list the serial numbers of the connected printers:
+
+::
+
+    import usb.core
+
+    for dev in usb.core.find(find_all=True, idVendor=0x04b8, idProduct=0x0202):
+        print(dev.serial_number)
+
+``lsusb -v -d 04b8:0202 | grep iSerial`` shows them too.
+
+Not every printer reports a serial number. For any other rule, pass a function
+as ``custom_match``: it gets each device and returns ``True`` for the one to use.
+For example, to pick the printer plugged into a given USB port:
+
+::
+
+    p = printer.Usb(
+        0x04b8,
+        0x0202,
+        usb_args={"custom_match": lambda dev: dev.bus == 1 and dev.port_numbers == (1, 5)},
+    )
+
+The port path stays the same as long as the printer stays in the same port.
 
 Network printer
 ^^^^^^^^^^^^^^^
