@@ -119,6 +119,7 @@ libusb
 lp
 lsusb
 natively
+macOS
 openSUSE
 php
 pre
