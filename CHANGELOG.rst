@@ -21,6 +21,7 @@ changes
   Pass ``fragment_height=960`` to get the old behavior.
 - dither an image before splitting it into fragments, so the fragment
   boundaries no longer show as lines in shaded images
+- add ``printer_id()`` to query the printer ID with the ``GS I`` command
 - document how to pick one of several identical USB printers by serial number,
   and pass the endpoints of the generic USB example as keywords
 - implemented Center QR with native rendering

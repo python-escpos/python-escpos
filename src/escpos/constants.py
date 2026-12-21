@@ -11,7 +11,7 @@ moved to `capabilities` as in `escpos-php by @mike42 <https://github.com/mike42/
 :license: MIT
 """
 
-from typing import Dict
+from typing import Dict, FrozenSet
 
 from .types import ConstTxtStyleClass
 
@@ -301,6 +301,27 @@ RT_MASK_OFFLINE: int = 26
 RT_MASK_PAPER: int = 18
 RT_MASK_LOWPAPER: int = 30
 RT_MASK_NOPAPER: int = 114
+
+# Transmit printer ID (GS I n)
+PRINTER_ID: bytes = GS + b"I"
+#: Function codes of GS I. The first three answer with one byte,
+#: the others with a block: header ``0x5F``, the data and a ``NUL``.
+PRINTER_ID_INFO: Dict[str, int] = {
+    "model_id": 1,
+    "type_id": 2,
+    "version_id": 3,
+    "firmware": 65,
+    "manufacturer": 66,
+    "model_name": 67,
+    "serial": 68,
+    "fonts": 69,
+}
+#: Info values answered with one byte instead of a block.
+PRINTER_ID_SINGLE_BYTE_INFO: FrozenSet[str] = frozenset(("model_id", "type_id", "version_id"))
+PRINTER_ID_BLOCK_HEADER: bytes = b"\x5f"
+PRINTER_ID_BLOCK_FOOTER: bytes = b"\x00"
+#: Header, at most 80 data bytes and footer.
+PRINTER_ID_BLOCK_MAX_SIZE: int = 82
 
 # Speed command
 SET_PRINT_SPEED: bytes = GS + b"\x28\x4b\x02\x00\x32"
