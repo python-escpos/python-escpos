@@ -23,7 +23,7 @@ pickle_path = path.join(pickle_dir, f"{platform.python_version()}.capabilities.p
 # get a temporary file from importlib.resources if no file is specified in env
 file_manager = ExitStack()
 atexit.register(file_manager.close)
-ref = resources.files(__name__) / "capabilities.json"
+ref = resources.files(__package__) / "capabilities.json"
 capabilities_path = environ.get(
     "ESCPOS_CAPABILITIES_FILE",
     file_manager.enter_context(resources.as_file(ref)),
