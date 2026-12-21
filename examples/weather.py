@@ -25,7 +25,7 @@ import json
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -45,7 +45,7 @@ TEMPERATURE_UNIT = "celsius"
 """Temperature unit; change to "fahrenheit" (and DEG to " F") for Fahrenheit.
 Technically you can use any other weather service, of course :)"""
 
-WMO_CODES: Dict[int, tuple[str, str]] = {
+WMO_CODES: dict[int, tuple[str, str]] = {
     0: ("Clear sky", "clear"),
     1: ("Mainly clear", "partly-cloudy"),
     2: ("Partly cloudy", "partly-cloudy"),
@@ -87,7 +87,7 @@ def describe(code: int, is_day: bool = True) -> tuple[str, Path]:
     return summary, GRAPHICS_PATH / f"{icon}.png"
 
 
-def forecast(idx: int, data: Dict[str, Any], printer: Escpos) -> None:
+def forecast(idx: int, data: dict[str, Any], printer: Escpos) -> None:
     """Dump one forecast line to the printer."""
     daily = data["daily"]
     day = calendar.day_name[date.fromisoformat(daily["time"][idx]).weekday()]
@@ -106,7 +106,7 @@ def forecast(idx: int, data: Dict[str, Any], printer: Escpos) -> None:
     printer.text("\n \n")
 
 
-def fetch_forecast() -> Dict[str, Any]:
+def fetch_forecast() -> dict[str, Any]:
     """Fetch the current conditions and a three day forecast from Open-Meteo."""
     params = {
         "latitude": LAT,
@@ -122,7 +122,7 @@ def fetch_forecast() -> Dict[str, Any]:
         return json.loads(response.read())
 
 
-def print_weather(data: Dict[str, Any], printer: Escpos) -> None:
+def print_weather(data: dict[str, Any], printer: Escpos) -> None:
     """Print the current conditions and the forecast."""
     printer.print_and_feed(n=1)
     printer.control("LF")

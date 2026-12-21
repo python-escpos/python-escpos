@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the Win32Raw printer driver.
 
 :author: python-escpos developers
@@ -10,7 +9,7 @@
 
 import functools
 import logging
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -85,11 +84,7 @@ class Win32Raw(Escpos):
         self.printer_name = printer_name
         self.job_name = ""
 
-        self._device: Union[
-            Literal[False],
-            Literal[None],
-            "PyPrinterHANDLE",
-        ] = False
+        self._device: Literal[False] | Literal[None] | PyPrinterHANDLE = False
 
     @property
     def printers(self) -> dict:
@@ -116,7 +111,7 @@ class Win32Raw(Escpos):
             self.printer_name = self.printer_name or win32print.GetDefaultPrinter()
             assert self.printer_name in self.printers, "Incorrect printer name"
             # Open device
-            self.device: Optional["PyPrinterHANDLE"] = win32print.OpenPrinter(self.printer_name)
+            self.device: PyPrinterHANDLE | None = win32print.OpenPrinter(self.printer_name)
             if self.device:
                 self.current_job = win32print.StartDocPrinter(self.device, 1, (job_name, "", "RAW"))
                 win32print.StartPagePrinter(self.device)
