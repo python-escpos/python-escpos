@@ -1,13 +1,11 @@
-#  -*- coding: utf-8 -*-
 """Helpers to encode Japanese characters.
 
 I doubt that this currently works correctly.
 """
 
 import types
-import typing
 
-jaconv: typing.Optional[types.ModuleType]
+jaconv: types.ModuleType | None
 try:
     import jaconv
 except ImportError:

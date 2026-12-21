@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """Main class.
 
 This module contains the abstract base class :py:class:`Escpos`.
@@ -20,7 +19,7 @@ import warnings
 from abc import ABCMeta, abstractmethod  # abstract base class support
 from re import match as re_match
 from types import TracebackType
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal
 
 import barcode
 import qrcode
@@ -119,13 +118,13 @@ SW_BARCODE_NAMES = {
     "".join([char for char in name.upper() if char.isalnum()]): name for name in barcode.PROVIDED_BARCODES
 }
 
-Alignment = Union[Literal["center", "left", "right", "justify"], str]
+Alignment = Literal["center", "left", "right", "justify"] | str
 PrinterIdInfo = Literal[
     "model_id", "type_id", "version_id", "firmware", "manufacturer", "model_name", "serial", "fonts"
 ]
 
 
-class Escpos(object, metaclass=ABCMeta):
+class Escpos(metaclass=ABCMeta):
     """ESC/POS Printer object.
 
     This class is the abstract base class for an Esc/Pos-printer. The printer implementations are children of this
@@ -136,7 +135,7 @@ class Escpos(object, metaclass=ABCMeta):
     #   False -> Not initialized
     #   None -> Initialized but not connected
     #   object -> The connection object (Usb(), Serial(), Network(), etc.)
-    _device: Union[Literal[False], Literal[None], object] = False
+    _device: Literal[False] | Literal[None] | object = False
 
     #: False when the connection cannot read the answer to ``GS I`` from the printer.
     _printer_id_supported: bool = True
@@ -152,14 +151,14 @@ class Escpos(object, metaclass=ABCMeta):
         self.profile = get_profile(profile)
         self.magic = MagicEncode(self, **(magic_encode_args or {}))
         # Track the value of the current font.
-        self._font: Optional[str] = None
+        self._font: str | None = None
 
     def __del__(self):
         """Call self.close upon deletion."""
         self.close()
 
     @property
-    def device(self) -> Union[Literal[None], object]:
+    def device(self) -> Literal[None] | object:
         """Implements a self-open mechanism.
 
         An attempt to get the property before open the connection
@@ -172,7 +171,7 @@ class Escpos(object, metaclass=ABCMeta):
         return self._device
 
     @device.setter
-    def device(self, new_device: Union[Literal[False], Literal[None], object]):
+    def device(self, new_device: Literal[False] | Literal[None] | object):
         self._device = new_device
 
     def open(self):
@@ -338,7 +337,7 @@ class Escpos(object, metaclass=ABCMeta):
         native=False,
         center=False,
         impl=None,
-        image_arguments: Optional[dict] = None,
+        image_arguments: dict | None = None,
     ) -> None:
         """Print QR Code for the provided string.
 
@@ -506,7 +505,7 @@ class Escpos(object, metaclass=ABCMeta):
         align_ct: bool = True,
         function_type=None,
         check: bool = True,
-        force_software: Union[bool, str] = False,
+        force_software: bool | str = False,
     ) -> None:
         """Print barcode.
 
@@ -620,7 +619,7 @@ class Escpos(object, metaclass=ABCMeta):
         pos: str = "BELOW",
         font: str = "A",
         align_ct: bool = True,
-        function_type: Optional[str] = None,
+        function_type: str | None = None,
         check: bool = True,
     ) -> None:
         """Print Barcode.
@@ -706,7 +705,7 @@ class Escpos(object, metaclass=ABCMeta):
         function_type = function_type or ft_guess[0]
 
         if not function_type or not BARCODE_TYPES.get(function_type.upper()):
-            raise BarcodeTypeError((f"Barcode '{bc}' not valid for barcode function type {function_type}"))
+            raise BarcodeTypeError(f"Barcode '{bc}' not valid for barcode function type {function_type}")
         bc_types = BARCODE_TYPES[function_type.upper()]
 
         if check and not self.check_barcode(bc, code):
@@ -759,9 +758,9 @@ class Escpos(object, metaclass=ABCMeta):
         barcode_type: str,
         data: str,
         impl: str = "bitImageColumn",
-        module_height: Union[int, float] = 5,
-        module_width: Union[int, float] = 0.2,
-        text_distance: Union[int, float] = 5,
+        module_height: int | float = 5,
+        module_width: int | float = 0.2,
+        text_distance: int | float = 5,
         font_size: int = 10,
         center: bool = True,
     ):
@@ -978,8 +977,8 @@ class Escpos(object, metaclass=ABCMeta):
     def software_columns(
         self,
         text_list: list,
-        widths: Union[list[int], int],
-        align: Union[list[Alignment], Alignment],
+        widths: list[int] | int,
+        align: list[Alignment] | Alignment,
     ) -> None:
         """Print a list of strings arranged horizontally in columns.
 
@@ -1015,20 +1014,20 @@ class Escpos(object, metaclass=ABCMeta):
 
     def set(
         self,
-        align: Optional[str] = None,
-        font: Optional[str] = None,
-        bold: Optional[bool] = None,
-        underline: Optional[int] = None,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
-        density: Optional[int] = None,
-        invert: Optional[bool] = None,
-        smooth: Optional[bool] = None,
-        flip: Optional[bool] = None,
-        normal_textsize: Optional[bool] = None,
-        double_width: Optional[bool] = None,
-        double_height: Optional[bool] = None,
-        custom_size: Optional[bool] = None,
+        align: str | None = None,
+        font: str | None = None,
+        bold: bool | None = None,
+        underline: int | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        density: int | None = None,
+        invert: bool | None = None,
+        smooth: bool | None = None,
+        flip: bool | None = None,
+        normal_textsize: bool | None = None,
+        double_width: bool | None = None,
+        double_height: bool | None = None,
+        custom_size: bool | None = None,
     ) -> None:
         """Set text properties by sending them to the printer.
 
@@ -1102,19 +1101,19 @@ class Escpos(object, metaclass=ABCMeta):
 
     def set_with_default(
         self,
-        align: Optional[str] = "left",
-        font: Optional[str] = "a",
-        bold: Optional[bool] = False,
-        underline: Optional[int] = 0,
-        width: Optional[int] = 1,
-        height: Optional[int] = 1,
-        density: Optional[int] = 9,
-        invert: Optional[bool] = False,
-        smooth: Optional[bool] = False,
-        flip: Optional[bool] = False,
-        double_width: Optional[bool] = False,
-        double_height: Optional[bool] = False,
-        custom_size: Optional[bool] = False,
+        align: str | None = "left",
+        font: str | None = "a",
+        bold: bool | None = False,
+        underline: int | None = 0,
+        width: int | None = 1,
+        height: int | None = 1,
+        density: int | None = 9,
+        invert: bool | None = False,
+        smooth: bool | None = False,
+        flip: bool | None = False,
+        double_width: bool | None = False,
+        double_height: bool | None = False,
+        custom_size: bool | None = False,
     ) -> None:
         """Set default text properties by sending them to the printer.
 
@@ -1166,7 +1165,7 @@ class Escpos(object, metaclass=ABCMeta):
             custom_size=custom_size,
         )
 
-    def line_spacing(self, spacing: Optional[int] = None, divisor: int = 180) -> None:
+    def line_spacing(self, spacing: int | None = None, divisor: int = 180) -> None:
         """Set line character spacing.
 
         If no spacing is given, we reset it to the default.
@@ -1788,15 +1787,15 @@ class EscposIO:
         """
         self.printer.close()
 
-    def __enter__(self, **kwargs: Any) -> "EscposIO":
+    def __enter__(self, **kwargs: Any) -> EscposIO:
         """Enter context."""
         return self
 
     def __exit__(
         self,
-        type: Optional[type[BaseException]],
-        value: Optional[BaseException],
-        traceback: Optional[TracebackType],
+        type: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
     ) -> None:
         """Cut and close if configured.
 

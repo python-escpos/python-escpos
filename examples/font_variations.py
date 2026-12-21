@@ -41,7 +41,7 @@ variations: list[dict[str, bool | int | str]] = [
 for idx, v in enumerate(variations):
     p.set_with_default(**v)  # type: ignore
 
-    txt = "variations[%d] =" % idx
+    txt = f"variations[{idx}] ="
     p.textln(txt)
 
     p.textln("Hello World")
