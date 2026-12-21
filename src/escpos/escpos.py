@@ -141,9 +141,6 @@ class Escpos(object, metaclass=ABCMeta):
     #: False when the connection cannot read the answer to ``GS I`` from the printer.
     _printer_id_supported: bool = True
 
-    #: False when the connection cannot read the answer to ``GS I`` from the printer.
-    _printer_id_supported: bool = True
-
     # sleep time in fragments:
     _sleep_in_fragment_ms: int = 0
 
