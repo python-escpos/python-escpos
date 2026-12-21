@@ -15,6 +15,11 @@ python-barcode (0.16.0) have been raised.
 ``six`` and ``appdirs`` are no longer dependencies;
 ``platformdirs`` replaces ``appdirs``.
 
+``image()`` now sends tall images in fragments of 72 rows
+instead of 960, which keeps each fragment small for the
+printer's receive buffer. Pass ``fragment_height=960``
+to get the old behavior.
+
 changes
 ^^^^^^^
 - drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
