@@ -50,10 +50,11 @@ Style-Guide
 
 When writing code please try to stick to these rules.
 
-Black Code Style
-^^^^^^^^^^^^^^^^
-This project is formatted with the auto formatter `black <https://github.com/psf/black>`_.
-Please format your contributions with black, otherwise they will be rejected.
+Ruff Code Style
+^^^^^^^^^^^^^^^
+This project is linted and formatted with `ruff <https://github.com/astral-sh/ruff>`_.
+Please run ``uv run ruff check`` and ``uv run ruff format`` on your contributions,
+otherwise they will be rejected.
 
 GIT
 ^^^

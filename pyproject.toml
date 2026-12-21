@@ -268,7 +268,6 @@ extend-exclude = [
 line-length = 120
 show-fixes = true
 src = ["."]
-target-version = "py310"
 
 
 [tool.ruff.format]
