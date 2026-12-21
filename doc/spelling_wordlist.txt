@@ -70,6 +70,18 @@ Kanzler
 Rotondo
 Alexandre
 Detiste
+Essam
+Zhang
+Gertjan
+Blumberg
+Marcin
+Cieślak
+Nico
+Krapp
+Appler
+Hasan
+Sezer
+Taşan
 
 barcode
 barcodes
