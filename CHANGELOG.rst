@@ -16,6 +16,7 @@ changes
   with Open-Meteo (no API key needed) and update the Climacons links
 - document how to pick one of several identical USB printers by serial number,
   and pass the endpoints of the generic USB example as keywords
+- implemented Center QR with native rendering
 
 contributors
 ^^^^^^^^^^^^
