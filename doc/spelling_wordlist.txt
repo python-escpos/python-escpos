@@ -70,6 +70,19 @@ Kanzler
 Rotondo
 Alexandre
 Detiste
+Essam
+Zhang
+Gertjan
+Blumberg
+Marcin
+Cieślak
+Nico
+Krapp
+Appler
+Hasan
+Sezer
+Taşan
+Kang
 
 barcode
 barcodes
@@ -106,6 +119,7 @@ libusb
 lp
 lsusb
 natively
+macOS
 openSUSE
 php
 pre

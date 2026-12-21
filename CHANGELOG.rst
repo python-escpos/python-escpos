@@ -1,13 +1,55 @@
 Changelog
 =========
 
-202x-xx-xx - Version 3.x - ""
+202x-xx-xx - Version 3.2 - ""
 -------------------------------------------
+This is the minor release of the new version 3.2.
+It adds new features and fixes, and it updates the
+supported Python versions and the minimum dependency versions.
 
+Python 3.8, 3.9 and 3.10 are no longer supported:
+the library now requires Python 3.11 or newer
+and is tested up to Python 3.15.
+The minimum versions of Pillow (12.0), qrcode (8.0) and
+python-barcode (0.16.0) have been raised.
+``six``, ``appdirs``, ``setuptools`` and ``importlib_resources``
+are no longer runtime dependencies;
+``platformdirs`` replaces ``appdirs``.
 
 changes
 ^^^^^^^
-
+- drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
+- raise the minimum versions of Pillow, qrcode and python-barcode
+- drop the runtime dependencies on ``six``, ``setuptools`` and the
+  ``importlib_resources`` package (the standard library is used instead)
+- replace ``appdirs`` with ``platformdirs``
+- add software columns: ``software_columns()`` prints text in columns,
+  with left, center, right and justify alignment, also available in the CLI
+- add ``set_print_speed()``
+- add ``printer_id()`` to query the printer ID with the ``GS I`` command
+- add ``get_persistent_print_quality()`` and ``set_persistent_print_quality()``
+  to read and store the print density and speed of Epson printers
+- add ``Config.load_yaml_string()`` to load a configuration from a string
+- extend ``_read()`` and the related status methods: implement ``_read()``
+  in the ``CupsPrinter``, ``LP``, ``File`` and ``Dummy`` connectors and
+  validate the format of the printer responses
+- Win32Raw: support Windows shared printers
+- center QR codes with native rendering, which used to raise
+  ``NotImplementedError``; the alignment is reset to left afterwards
+- add a configurable sleep between image fragments to prevent USB timeouts
+- ``bitImageColumn`` no longer splits images into fragments,
+  as the command already sends the image in chunks, and it sets the
+  line spacing to 0 while printing
+- preserve centering when splitting tall images into fragments
+- fall back to printing when the media width is ``None`` instead of crashing
+- reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``)
+- fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
+  from a configuration file
+- fix wrong font choices in the CLI
+- fix missing spaces in the error messages of the connectors
+- route library diagnostics through ``logging`` instead of ``print``
+- only call ``logging.basicConfig()`` when ``ESCPOS_CAPABILITIES_DEBUG`` is set
+- use ``Optional`` types in the ``__exit__`` methods
 - clarify that the ``block_text()`` font parameter is only used for column
   lookup and does not switch the active printer font
 - document that the package should be installed as ``python-escpos``, not the
@@ -18,9 +60,43 @@ changes
 - document how to pick one of several identical USB printers by serial number,
   and pass the endpoints of the generic USB example as keywords
 - implemented Center QR with native rendering
+- document how to print Arabic text and Arabic receipts as images
+- add examples for software columns, text capabilities, font variations,
+  ``block_text()`` and a receipt
+- run the examples with ``uv`` and PEP 723 inline script metadata
+- improve the documentation of profiles, ``set()`` width and height,
+  and the Star TSP100 family
+- update capabilities-data
+- move the project metadata to ``pyproject.toml`` (PEP 621) with an SPDX
+  license expression (PEP 639)
+- move the tox and coverage configuration to ``pyproject.toml``
+- use ``ruff`` for linting and formatting instead of ``flake8``, ``isort`` and ``black``
+- use ``uv`` for the development workflow
+- pass the arguments of ``tox`` on to ``pytest`` to select tests
+- request reviews automatically with a ``CODEOWNERS`` file
 
 contributors
 ^^^^^^^^^^^^
+- Patrick Kanzler
+- belono
+- Hasan Sezer Taşan
+- dalpil
+- DeimElias
+- Mohammad Essam
+- Miro
+- A. Gordon
+- aerialist
+- Austin Zhang
+- Aylen
+- Elias0419
+- Gertjan van den Burg
+- ImaginaryResources
+- Lars Alexander Blumberg
+- Marcin Cieślak
+- Nico Krapp
+- Psychpsyo
+- Wesley Appler
+- Will Kang
 
 
 2023-12-17 - Version 3.1 - "Rubric Of Ruin"
