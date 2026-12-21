@@ -175,9 +175,13 @@ allow you to use the CLI, and skip some setup when using the library
 programmatically.
 
 The default configuration file is named ``config.yaml`` and uses the YAML
-format. For windows it is probably at::
+format. For Windows it is probably at::
 
-    %appdata%/python-escpos/config.yaml
+    %LOCALAPPDATA%/python-escpos/python-escpos/config.yaml
+
+For macOS::
+
+    $HOME/Library/Application Support/python-escpos/config.yaml
 
 And for Linux::
 
