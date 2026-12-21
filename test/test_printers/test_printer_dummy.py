@@ -8,6 +8,8 @@
 :license: MIT
 """
 
+import pytest
+
 
 def test_clear(driver) -> None:
     """
@@ -40,3 +42,15 @@ def test_read(driver) -> None:
     assert driver._read() == b"\x01"
     driver._raw(b"\x12")  # Simulate an 'is online' response
     assert driver._read() == b"\x12"
+
+
+def test_printer_id_not_supported(driver, mocker) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN the printer ID is queried
+    THEN raise NotImplementedError before sending anything
+    """
+    raw = mocker.patch.object(driver, "_raw")
+    with pytest.raises(NotImplementedError):
+        driver.printer_id("model_id")
+    raw.assert_not_called()

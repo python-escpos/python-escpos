@@ -75,6 +75,9 @@ class CupsPrinter(Escpos):
 
     """
 
+    # _read() reports the state of the printer from CUPS, not its answer.
+    _printer_id_supported = False
+
     @staticmethod
     def is_usable() -> bool:
         """Indicate whether this printer class is usable.
