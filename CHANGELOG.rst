@@ -15,6 +15,9 @@ changes
 - fix the weather forecast example: replace the discontinued Dark Sky API
   with Open-Meteo (no API key needed) and update the Climacons links
 - add ``printer_id()`` to query the printer ID with the ``GS I`` command
+- document how to pick one of several identical USB printers by serial number,
+  and pass the endpoints of the generic USB example as keywords
+- implemented Center QR with native rendering
 
 contributors
 ^^^^^^^^^^^^

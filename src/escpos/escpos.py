@@ -247,13 +247,14 @@ class Escpos(object, metaclass=ABCMeta):
         :param high_density_vertical: print in high density in vertical direction *default:* True
         :param high_density_horizontal: print in high density in horizontal direction *default:* True
         :param impl: choose image printing mode between `bitImageRaster`, `graphics` or `bitImageColumn`
-        :param fragment_height: Images larger than this will be split into multiple fragments *default:* 960
+        :param fragment_height: Images larger than this will be split into multiple fragments. Does not apply
+            to `bitImageColumn` *default:* 960
         :param center: Center image horizontally *default:* False
 
         """
         im = EscposImage(img_source)
 
-        if im.height > fragment_height:
+        if im.height > fragment_height and impl != "bitImageColumn":
             fragments = im.split(fragment_height)
             for fragment in fragments:
                 self.image(
@@ -312,10 +313,10 @@ class Escpos(object, metaclass=ABCMeta):
             # ESC *, column format bit image
             density_byte = (1 if high_density_horizontal else 0) + (32 if high_density_vertical else 0)
             header = ESC + b"*" + density_byte.to_bytes() + im.width.to_bytes(2, "little")
-            outp = [ESC + b"3" + int.to_bytes(16)]  # Adjust line-feed size
+            outp = [LINESPACING_FUNCS[180] + int.to_bytes(0)]  # Set line-feed to 0
             for blob in im.to_column_format(high_density_vertical):
                 outp.append(header + blob + b"\n")
-            outp.append(ESC + b"2")  # Reset line-feed size
+            outp.append(LINESPACING_RESET)  # Reset line-feed size
             self._raw(b"".join(outp))
 
     def _image_send_graphics_data(self, m, fn, data) -> None:
@@ -350,7 +351,7 @@ class Escpos(object, metaclass=ABCMeta):
             by all printers).
         :param native: True to render the code on the printer, False to render the code as an image and send it to the
             printer (Default)
-        :param center: Centers the code *default:* False
+        :param center: Centers the code. With native, the alignment is reset to left afterwards. *default:* False
         :param impl: Image-printing-implementation, refer to :meth:`.image()` for details
         :param image_arguments: arguments passed to :meth:`.image()`.
             Replaces `impl` and `center`. If `impl` or `center` are set, they will overwrite `image_arguments`.
@@ -402,7 +403,7 @@ class Escpos(object, metaclass=ABCMeta):
             return
 
         if center:
-            raise NotImplementedError("Centering not implemented for native QR rendering")
+            self._raw(TXT_STYLE["align"]["center"])
 
         # Native 2D code printing
         cn = b"1"  # Code type for QR code
@@ -415,6 +416,9 @@ class Escpos(object, metaclass=ABCMeta):
         # Send content & print
         self._send_2d_code_data(int.to_bytes(80), cn, content.encode("utf-8"), b"0")
         self._send_2d_code_data(int.to_bytes(81), cn, b"", b"0")
+
+        if center:
+            self._raw(TXT_STYLE["align"]["left"])
 
     def _send_2d_code_data(self, fn, cn, data, m=b"") -> None:
         """Calculate and send correct data length for`GS ( k`.
