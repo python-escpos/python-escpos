@@ -7,11 +7,11 @@ import platform
 import re
 import time
 from contextlib import ExitStack
+from importlib import resources
 from os import environ, path
 from tempfile import mkdtemp
 from typing import Any, Dict, Optional, Type
 
-import importlib_resources
 import yaml
 
 if environ.get("ESCPOS_CAPABILITIES_DEBUG", 0):
@@ -20,13 +20,13 @@ if environ.get("ESCPOS_CAPABILITIES_DEBUG", 0):
 logger = logging.getLogger(__name__)
 pickle_dir = environ.get("ESCPOS_CAPABILITIES_PICKLE_DIR", mkdtemp())
 pickle_path = path.join(pickle_dir, f"{platform.python_version()}.capabilities.pickle")
-# get a temporary file from importlib_resources if no file is specified in env
+# get a temporary file from importlib.resources if no file is specified in env
 file_manager = ExitStack()
 atexit.register(file_manager.close)
-ref = importlib_resources.files(__name__) / "capabilities.json"
+ref = resources.files(__package__) / "capabilities.json"
 capabilities_path = environ.get(
     "ESCPOS_CAPABILITIES_FILE",
-    file_manager.enter_context(importlib_resources.as_file(ref)),
+    file_manager.enter_context(resources.as_file(ref)),
 )
 
 # Load external printer database

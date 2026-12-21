@@ -12,14 +12,16 @@ the library now requires Python 3.11 or newer
 and is tested up to Python 3.15.
 The minimum versions of Pillow (12.0), qrcode (8.0) and
 python-barcode (0.16.0) have been raised.
-``six`` and ``appdirs`` are no longer dependencies;
+``six``, ``appdirs``, ``setuptools`` and ``importlib_resources``
+are no longer runtime dependencies;
 ``platformdirs`` replaces ``appdirs``.
 
 changes
 ^^^^^^^
 - drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
 - raise the minimum versions of Pillow, qrcode and python-barcode
-- drop the dependency on ``six``
+- drop the runtime dependencies on ``six``, ``setuptools`` and the
+  ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
