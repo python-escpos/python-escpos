@@ -32,6 +32,9 @@ class Dummy(Escpos):
 
     """
 
+    # _read() returns the last byte sent, not an answer from a printer.
+    _printer_id_supported = False
+
     @staticmethod
     def is_usable() -> bool:
         """Indicate whether this printer class is usable.
