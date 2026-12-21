@@ -306,7 +306,7 @@ RT_MASK_NOPAPER: int = 114
 PRINTER_ID: bytes = GS + b"I"
 #: Function codes of GS I. The first three answer with one byte,
 #: the others with a block: header ``0x5F``, the data and a ``NUL``.
-PRINTER_ID_INFO: Dict[str, int] = {
+PRINTER_ID_INFO: dict[str, int] = {
     "model_id": 1,
     "type_id": 2,
     "version_id": 3,
