@@ -23,6 +23,8 @@ changes
 - drop the runtime dependencies on ``six``, ``setuptools`` and the
   ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
+- mark the package as stable: the ``Development Status`` classifier is now
+  ``5 - Production/Stable`` instead of ``4 - Beta``
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
 - add ``set_print_speed()``
