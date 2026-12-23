@@ -60,6 +60,8 @@ changes
 - fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
   from a configuration file
 - fix wrong font choices in the CLI
+- fix the CLI commands ``cashdraw``, ``raw``, ``demo`` and ``set --font``,
+  which always failed
 - fix missing spaces in the error messages of the connectors
 - route library diagnostics through ``logging`` instead of ``print``
 - only call ``logging.basicConfig()`` when ``ESCPOS_CAPABILITIES_DEBUG`` is set
