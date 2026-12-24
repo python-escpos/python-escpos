@@ -12,7 +12,8 @@ the library now requires Python 3.11 or newer
 and is tested up to Python 3.15.
 The minimum versions of Pillow (12.0), qrcode (8.0) and
 python-barcode (0.16.0) have been raised.
-``six`` and ``appdirs`` are no longer dependencies;
+``six``, ``appdirs``, ``setuptools`` and ``importlib_resources``
+are no longer runtime dependencies;
 ``platformdirs`` replaces ``appdirs``.
 
 ``image()`` now sends tall images in fragments of 72 rows
@@ -24,12 +25,17 @@ changes
 ^^^^^^^
 - drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
 - raise the minimum versions of Pillow, qrcode and python-barcode
-- drop the dependency on ``six``
+- drop the runtime dependencies on ``six``, ``setuptools`` and the
+  ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
+- mark the package as stable: the ``Development Status`` classifier is now
+  ``5 - Production/Stable`` instead of ``4 - Beta``
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
 - add ``set_print_speed()``
 - add ``printer_id()`` to query the printer ID with the ``GS I`` command
+- add ``get_persistent_print_quality()`` and ``set_persistent_print_quality()``
+  to read and store the print density and speed of Epson printers
 - add ``Config.load_yaml_string()`` to load a configuration from a string
 - extend ``_read()`` and the related status methods: implement ``_read()``
   in the ``CupsPrinter``, ``LP``, ``File`` and ``Dummy`` connectors and
@@ -102,6 +108,7 @@ contributors
 - Nico Krapp
 - Psychpsyo
 - Wesley Appler
+- Will Kang
 
 
 2023-12-17 - Version 3.1 - "Rubric Of Ruin"

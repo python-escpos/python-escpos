@@ -10,7 +10,9 @@
   },
   "editor.formatOnSave": true,
   "editor.formatOnPaste": true,
-  "python.formatting.provider": "black",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
   "editor.codeActionsOnSave": {
     "source.organizeImports": "explicit"
   },

@@ -20,7 +20,7 @@ RUN uv sync --frozen --no-install-project --no-dev
 COPY . /app
 
 # Expose the port the application will run on
-EXPOSE 8080
+EXPOSE 9999
 
 # Set the default command to run the application
 CMD ["uv", "run", "app.py"]

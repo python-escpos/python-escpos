@@ -24,7 +24,7 @@ keywords = [
     "receipt",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
@@ -42,13 +42,11 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
     "argcomplete",
-    "importlib_resources",
     "Pillow>=12.0",
     "platformdirs",
     "python-barcode>=0.16.0,<1",
     "PyYAML",
     "qrcode>=8.0",
-    "setuptools",
 ]
 
 
@@ -133,7 +131,6 @@ test = [
   "jaconv",
   "coverage",
   "scripttest",
-  "mock",
   "pytest>=7.4",
   "pytest-cov",
   "pytest-mock",
@@ -144,7 +141,6 @@ docs = [
   "sphinx>=7.2.3",
   "docutils>=0.22",
   "setuptools_scm",
-  "importlib-metadata",
   "python-barcode>=0.16.0,<1",
   "sphinx-argparse",
   "sphinxcontrib-spelling>=8.0.2",
@@ -156,8 +152,6 @@ docs = [
 lint = ["ruff"]
 typing = [
   "mypy",
-  "types-six",
-  "types-mock",
   "types-PyYAML",
   "types-Pillow",
   "types-pyserial",
@@ -201,10 +195,6 @@ passenv = [
   "ESCPOS_CAPABILITIES_PICKLE_DIR",
   "ESCPOS_CAPABILITIES_FILE",
   "CI",
-  "TRAVIS",
-  "TRAVIS_*",
-  "APPVEYOR",
-  "APPVEYOR_*",
   "CODECOV_*",
 ]
 setenv = { PY_IGNORE_IMPORTMISMATCH = "1" }
@@ -268,7 +258,6 @@ extend-exclude = [
 line-length = 120
 show-fixes = true
 src = ["."]
-target-version = "py310"
 
 
 [tool.ruff.format]

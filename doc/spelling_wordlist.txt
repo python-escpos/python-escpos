@@ -82,6 +82,7 @@ Appler
 Hasan
 Sezer
 Taşan
+Kang
 
 barcode
 barcodes
@@ -118,6 +119,7 @@ libusb
 lp
 lsusb
 natively
+macOS
 openSUSE
 php
 pre
