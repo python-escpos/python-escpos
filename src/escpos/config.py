@@ -89,7 +89,7 @@ class Config:
         try:
             with open(config_path, "rb") as config_file:
                 self.load_yaml_string(config_file)
-        except EnvironmentError:
+        except OSError:
             raise exceptions.ConfigNotFoundError(f"Couldn't read config at {config_path}")
 
     def load_yaml_string(self, yaml_string) -> None:

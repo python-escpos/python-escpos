@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the File printer driver.
 
 :author: python-escpos developers
@@ -11,7 +10,7 @@
 import logging
 import os
 import time
-from typing import IO, Literal, Optional, Union
+from typing import IO, Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -55,8 +54,8 @@ class File(Escpos):
         self.devfile = devfile
         self.auto_flush = auto_flush
 
-        self._device: Union[Literal[False], Literal[None], IO[bytes]] = False
-        self._fd: Optional[int] = None
+        self._device: Literal[False] | Literal[None] | IO[bytes] = False
+        self._fd: int | None = None
 
     def open(self, raise_not_found: bool = True) -> None:
         """Open system file.
@@ -74,7 +73,7 @@ class File(Escpos):
         try:
             # Open device
             self._fd = os.open(self.devfile, os.O_RDWR)
-            self.device: Optional[IO[bytes]] = os.fdopen(self._fd, "wb")
+            self.device: IO[bytes] | None = os.fdopen(self._fd, "wb")
         except OSError as e:
             # Raise exception or log error and cancel
             self.device = None

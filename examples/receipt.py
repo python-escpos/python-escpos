@@ -114,7 +114,7 @@ p.textln(subtotals_format.format(dummy="", desc="subtotal", price=subtotal))
 
 # Tax
 tax_amount = subtotal * tax_percent
-tax_desc = "Guild Tax (%d%%)" % (int(tax_percent * 100.0))
+tax_desc = f"Guild Tax ({int(tax_percent * 100.0)}%)"
 p.textln(subtotals_format.format(dummy="", desc=tax_desc, price=tax_amount))
 
 # Total

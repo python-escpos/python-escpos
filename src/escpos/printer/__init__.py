@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """printer implementations."""
 
 from .cups import CupsPrinter
