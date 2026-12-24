@@ -10,6 +10,7 @@ It requires you to have a configuration file. See documentation for details.
 """
 
 import argparse
+import os
 import platform
 from typing import Any, Dict, List
 
@@ -54,7 +55,7 @@ DEMO_FUNCTIONS = {
     ],
     "barcodes_a": [
         {"bc": "UPC-A", "code": "13243546576"},
-        {"bc": "UPC-E", "code": "132435"},
+        {"bc": "UPC-E", "code": "0132435"},
         {"bc": "EAN13", "code": "4006381333931"},
         {"bc": "EAN8", "code": "1324354"},
         {"bc": "CODE39", "code": "TEST"},
@@ -63,7 +64,7 @@ DEMO_FUNCTIONS = {
     ],
     "barcodes_b": [
         {"bc": "UPC-A", "code": "13243546576", "function_type": "B"},
-        {"bc": "UPC-E", "code": "132435", "function_type": "B"},
+        {"bc": "UPC-E", "code": "0132435", "function_type": "B"},
         {"bc": "EAN13", "code": "4006381333931", "function_type": "B"},
         {"bc": "EAN8", "code": "1324354", "function_type": "B"},
         {"bc": "CODE39", "code": "TEST", "function_type": "B"},
@@ -71,10 +72,11 @@ DEMO_FUNCTIONS = {
         {"bc": "NW7", "code": "A00000000A", "function_type": "B"},
         {"bc": "CODE93", "code": "A00000000A", "function_type": "B"},
         {"bc": "CODE93", "code": "1324354657687", "function_type": "B"},
-        {"bc": "CODE128A", "code": "TEST", "function_type": "B"},
-        {"bc": "CODE128B", "code": "TEST", "function_type": "B"},
-        {"bc": "CODE128C", "code": "TEST", "function_type": "B"},
-        {"bc": "GS1-128", "code": "00123456780000000001", "function_type": "B"},
+        {"bc": "CODE128", "code": "{ATEST", "function_type": "B"},
+        {"bc": "CODE128", "code": "{BTest", "function_type": "B"},
+        # Code set C holds two digits per byte, this is 123456
+        {"bc": "CODE128", "code": "{C\x0c\x22\x38", "function_type": "B"},
+        {"bc": "GS1-128", "code": "{B00123456780000000001", "function_type": "B"},
         {
             "bc": "GS1 DataBar Omnidirectional",
             "code": "0000000000000",
@@ -82,7 +84,7 @@ DEMO_FUNCTIONS = {
         },
         {"bc": "GS1 DataBar Truncated", "code": "0000000000000", "function_type": "B"},
         {"bc": "GS1 DataBar Limited", "code": "0000000000000", "function_type": "B"},
-        {"bc": "GS1 DataBar Expanded", "code": "00AAAAAAA", "function_type": "B"},
+        {"bc": "GS1 DataBar Expanded", "code": "(01)90012345678908", "function_type": "B"},
     ],
 }
 
@@ -269,6 +271,8 @@ ESCPOS_COMMANDS: List[Dict[str, Any]] = [
                 "option_strings": ("--pin",),
                 "help": "Which PIN to kick",
                 "choices": [2, 5],
+                "type": int,
+                "required": True,
             },
         ],
     },
@@ -372,7 +376,8 @@ ESCPOS_COMMANDS: List[Dict[str, Any]] = [
             {
                 "option_strings": ("--font",),
                 "help": "Font choice",
-                "choices": ["A", "B"],
+                "choices": ["a", "b"],
+                "type": str.lower,
             },
             {
                 "option_strings": ("--text_type",),
@@ -479,6 +484,7 @@ ESCPOS_COMMANDS: List[Dict[str, Any]] = [
             {
                 "option_strings": ("--msg",),
                 "help": "Raw data to send",
+                "type": os.fsencode,
                 "required": True,
             },
         ],
@@ -634,13 +640,15 @@ def demo(printer: escpos.Escpos, **kwargs) -> None:
     """Print demos.
 
     Called when CLI is passed `demo`. This function
-    uses the DEMO_FUNCTIONS dictionary.
+    uses the DEMO_FUNCTIONS dictionary. Prints all demos
+    if none is selected.
 
     :param printer: A printer from escpos.printer
     :param kwargs: A dict with a key for each function you want to test. It's
         in this format since it usually comes from argparse.
     """
-    for demo_choice in kwargs.keys():
+    selected = [demo_choice for demo_choice, chosen in kwargs.items() if chosen]
+    for demo_choice in selected or kwargs:
         command = getattr(
             printer,
             demo_choice.replace("barcodes_a", "barcode").replace("barcodes_b", "barcode"),
