@@ -278,3 +278,59 @@ def test_none_width_tall_image_falls_back_to_print_anyways() -> None:
 
     instance.image(Image.new("RGB", (10, 200)), fragment_height=100)
     assert instance.output != b""
+
+
+def _raster_fragments(output: bytes) -> list[tuple[int, bytes]]:
+    """Parse consecutive GS v 0 blocks into (height, data) pairs."""
+    fragments = []
+    pos = 0
+    while pos < len(output):
+        assert output[pos : pos + 3] == b"\x1dv0"
+        width_bytes = int.from_bytes(output[pos + 4 : pos + 6], "little")
+        height = int.from_bytes(output[pos + 6 : pos + 8], "little")
+        end = pos + 8 + width_bytes * height
+        fragments.append((height, output[pos + 8 : end]))
+        pos = end
+    return fragments
+
+
+@pytest.mark.parametrize(
+    "height, expected",
+    [(72, [72]), (73, [72, 1]), (200, [72, 72, 56])],
+)
+def test_default_fragment_height(height: int, expected: list[int]) -> None:
+    """Images are split into fragments of 72 rows by default (issue #822)."""
+    instance = printer.Dummy()
+    instance.image(Image.new("RGB", (8, height), (0, 0, 0)))
+
+    assert [h for h, _ in _raster_fragments(instance.output)] == expected
+
+
+@pytest.mark.parametrize("impl", ["bitImageRaster", "graphics"])
+def test_default_fragment_height_every_impl(impl: str) -> None:
+    """Every implementation that fragments uses the default of 72 rows."""
+    img = Image.new("RGB", (8, 200), (0, 0, 0))
+
+    default = printer.Dummy()
+    default.image(img, impl=impl)
+    explicit = printer.Dummy()
+    explicit.image(img, impl=impl, fragment_height=72)
+    old = printer.Dummy()
+    old.image(img, impl=impl, fragment_height=960)
+
+    assert default.output == explicit.output
+    assert default.output != old.output
+
+
+def test_fragments_keep_dithering() -> None:
+    """Splitting must not restart the dithering at each fragment."""
+    gray = Image.new("L", (64, 216), 200)
+
+    whole = printer.Dummy()
+    whole.image(gray, fragment_height=960)
+    split = printer.Dummy()
+    split.image(gray, fragment_height=72)
+
+    (whole_fragment,) = _raster_fragments(whole.output)
+    split_data = b"".join(data for _, data in _raster_fragments(split.output))
+    assert split_data == whole_fragment[1]

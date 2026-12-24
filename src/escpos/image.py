@@ -82,6 +82,13 @@ class EscposImage:
         """Convert image to raster-format binary."""
         return self._im.tobytes()
 
+    def dithered(self) -> Image.Image:
+        """Return the dithered image as black on white, so it can be loaded again unchanged.
+
+        :return: PIL image in mode `L` that only holds black and white pixels
+        """
+        return ImageOps.invert(self._im.convert("L"))
+
     def split(self, fragment_height: int):
         """Split an image into multiple fragments after fragment_height pixels.
 

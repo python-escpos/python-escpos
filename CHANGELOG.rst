@@ -16,6 +16,11 @@ python-barcode (0.16.0) have been raised.
 are no longer runtime dependencies;
 ``platformdirs`` replaces ``appdirs``.
 
+``image()`` now sends tall images in fragments of 72 rows
+instead of 960, which keeps each fragment small for the
+printer's receive buffer. Pass ``fragment_height=960``
+to get the old behavior.
+
 changes
 ^^^^^^^
 - drop support for Python 3.8, 3.9 and 3.10, add support for Python 3.13, 3.14 and 3.15
@@ -43,6 +48,13 @@ changes
   as the command already sends the image in chunks, and it sets the
   line spacing to 0 while printing
 - preserve centering when splitting tall images into fragments
+- lower the default ``fragment_height`` of ``image()`` from 960 to 72, so each
+  fragment is about 13 times smaller. Images taller than 72 rows, including
+  software barcodes and QR codes, are now sent in more fragments, and a sleep
+  set with ``set_sleep_in_fragment()`` runs after each of them.
+  Pass ``fragment_height=960`` to get the old behavior.
+- dither an image before splitting it into fragments, so the fragment
+  boundaries no longer show as lines in shaded images
 - fall back to printing when the media width is ``None`` instead of crashing
 - reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``)
 - fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
