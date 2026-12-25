@@ -1005,7 +1005,8 @@ class Escpos(object, metaclass=ABCMeta):
         n_cols = len(text_list)
 
         if isinstance(widths, int):
-            widths = [round(widths / n_cols)]
+            # Round down, so that a row is never wider than the total width.
+            widths = [widths // n_cols]
         widths = list(self._repeat_last(widths, max_iterations=n_cols))
 
         if isinstance(align, str):
