@@ -226,6 +226,8 @@ class MagicEncode:
         self.encoder = encoder or Encoder(driver.profile.get_code_pages())
 
         self.encoding = self.encoder.get_encoding_name(encoding) if encoding else None
+        # The fixed encoding to select again after reset_encoding().
+        self._fixed_encoding = None
         self.defaultsymbol = defaultsymbol
         self.disabled = disabled
 
@@ -238,8 +240,13 @@ class MagicEncode:
         set of previously-used encodings so that the next write() call
         performs a fresh code page selection and re-emits CODEPAGE_CHANGE.
 
+        A fixed encoding, as set by force_encoding(), stays in place:
+        the next write() call selects it again.
+
         See https://github.com/python-escpos/python-escpos/pull/729
         """
+        if self.disabled and self.encoding:
+            self._fixed_encoding = self.encoding
         self.encoding = None
         self.encoder.used_encodings.clear()
 
@@ -258,7 +265,7 @@ class MagicEncode:
     def write(self, text):
         """Write the text, automatically switching encodings."""
         if self.disabled:
-            self.write_with_encoding(self.encoding, text)
+            self.write_with_encoding(self.encoding or self._fixed_encoding, text)
             return
 
         if re.findall(r"[\u4e00-\u9fa5]", text):

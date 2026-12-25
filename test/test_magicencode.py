@@ -253,6 +253,51 @@ class TestMagicEncode:
             driver.hw("INIT")
             assert driver._font is None
 
+        @pytest.mark.parametrize(
+            "reset",
+            [
+                lambda driver: driver.set(font="b"),
+                lambda driver: driver.set_with_default(),
+                lambda driver: driver.hw("INIT"),
+            ],
+            ids=["set_font", "set_with_default", "hw_init"],
+        )
+        def test_charcode_is_selected_again(
+            self, driver: printer.Dummy, reset: typing.Callable[[printer.Dummy], None]
+        ) -> None:
+            """A code page set with charcode() is still used after a reset."""
+            driver.charcode("CP858")
+            reset(driver)
+            driver.clear()
+
+            driver.text("5 €")
+            driver.text("ü")
+            # CODEPAGE_CHANGE to slot 19 (\x13) is sent once, before the text
+            assert driver.output == b"\x1bt\x135 \xd5\x81"
+
+        def test_disabled_keeps_encoding(self, driver: printer.Dummy) -> None:
+            """The encoding passed with disabled=True survives several resets."""
+            encode = MagicEncode(driver, encoding="CP858", disabled=True)
+            encode.reset_encoding()
+            encode.reset_encoding()
+            encode.write("€")
+            assert driver.output == b"\x1bt\x13\xd5"
+
+        def test_charcode_can_change_after_reset(self, driver: printer.Dummy) -> None:
+            """After a reset, charcode() can pick another code page or AUTO."""
+            driver.charcode("CP858")
+            driver.set(font="b")
+            driver.charcode("CP1252")
+            driver.clear()
+            driver.text("€")
+            assert driver.output == b"\x80"
+
+            driver.set(font="a")
+            driver.charcode("AUTO")
+            driver.clear()
+            driver.text("ü")
+            assert driver.output == b"\x1bt\x00\x81"
+
 
 jaconv: typing.Optional[types.ModuleType]
 try:
