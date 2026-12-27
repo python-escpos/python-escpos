@@ -1,6 +1,6 @@
 """ESC/POS configuration manager.
 
-This module contains the implementations of abstract base class :py:class:`Config`.
+This module contains the implementation of the configuration class :py:class:`Config`.
 """
 
 import os
@@ -74,8 +74,8 @@ class Config:
     def load(self, config_path=None) -> None:
         """Load and parse the configuration file using pyyaml.
 
-        :param config_path: An optional file path, file handle, or byte string
-            for the configuration file.
+        :param config_path: An optional path to the configuration file, or to the directory
+            containing it. Use :py:meth:`load_yaml_string` for strings and file handles.
         """
         if not config_path:
             config_path = os.path.join(platformdirs.user_config_dir(self._app_name), self._config_file)

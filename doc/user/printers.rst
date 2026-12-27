@@ -1,7 +1,7 @@
 Printers
 ========
 
-:Last Reviewed: 2023-08-23
+:Last Reviewed: 2026-12-27
 
 As of now there are 8 different types of printer implementations.
 
@@ -75,7 +75,7 @@ Especially on \*nix-systems this comes very handy.
 Dummy
 -----
 The Dummy-printer is mainly for testing- and debugging-purposes.
-It stores all of the "output" as raw ESC/POS in a string and returns that.
+It stores all of the "output" as raw ESC/POS bytes and returns them.
 
 .. autoclass:: escpos.printer.Dummy
       :members:
@@ -113,8 +113,7 @@ print job such as barcode.
 Win32Raw
 --------
 This driver uses a native WIN32 interface of Windows in order to print.
-Please refer to the code for documentation as this driver is currently
-not included in the documentation build.
+It requires ``pywin32`` and is only usable on Windows.
 
 .. autoclass:: escpos.printer.Win32Raw
       :members:

@@ -1,7 +1,7 @@
 Usage
 =====
 
-:Last Reviewed: 2025-02-16
+:Last Reviewed: 2026-12-27
 
 Define your printer
 -------------------
@@ -27,18 +27,17 @@ Example:
     # lsusb
     Bus 002 Device 001: ID 04b8:0202 Epson ...
 
-Write down the the values in question, then issue the following command
-so you can get the "Interface" number and "End Point"
+Write down the values in question, then issue the following command
+so you can get the addresses of the "End Points"
 
 ::
 
-    # lsusb -vvv -d xxxx:xxxx | grep iInterface
-        iInterface              0
-    # lsusb -vvv -d xxxx:xxxx | grep bEndpointAddress | grep OUT
+    # lsusb -vvv -d xxxx:xxxx | grep bEndpointAddress
+          bEndpointAddress     0x82  EP 2 IN
           bEndpointAddress     0x01  EP 1 OUT
 
-The first command will yield the "Interface" number that must be handy
-to have and the second yields the "Output Endpoint" address.
+The line ending with ``IN`` yields the "Input Endpoint" address and the line
+ending with ``OUT`` yields the "Output Endpoint" address.
 
 **USB Printer initialization**
 
@@ -46,9 +45,9 @@ to have and the second yields the "Output Endpoint" address.
 
     p = printer.Usb(0x04b8,0x0202)
 
-By default the "Interface" number is "0" and the "Output Endpoint"
+By default the "Input Endpoint" address is "0x82" and the "Output Endpoint"
 address is "0x01". If you have other values then you can define them on
-your instance. So, assuming that we have another printer, CT-S2000,
+your instance. The "Interface" number is always "0" and cannot be changed. So, assuming that we have another printer, CT-S2000,
 manufactured by Citizen (with "Vendor ID" of 2730 and "Product ID" of 0fff)
 where in\_ep is on 0x81 and out\_ep=0x02, then the printer definition should
 look like:
@@ -120,7 +119,7 @@ to.
 
 ::
 
-    p = printer.Serial("/dev/tty0")
+    p = printer.Serial("/dev/ttyUSB0")
 
     # on a Windows OS serial devices are typically accessible as COM
     p = printer.Serial("COM1")
@@ -137,13 +136,12 @@ passing the device node name.
 
     p = printer.File("/dev/usb/lp1")
 
-The default is "/dev/usb/lp0", so if the printer is located on that
-node, then you don't necessary need to pass the node name.
+There is no default, so you always need to pass the device node name.
 
 Define your instance
 --------------------
 
-The following example demonstrates how to initialize the Epson TM-TI88IV
+The following example demonstrates how to initialize the Epson TM-T88IV
 on a USB interface.
 
 ::
@@ -194,8 +192,8 @@ If you are not sure, run::
     c.load()
 
 If it can't find the configuration file in the default location, it will tell
-you where it's looking. You can always pass a path, or a list of paths, to
-the ``load()`` method.
+you where it's looking. You can always pass the path of a configuration file,
+or of the directory containing ``config.yaml``, to the ``load()`` method.
 
 To load the configured printer, run::
 
@@ -237,7 +235,7 @@ An USB-printer could be defined by::
             type: Usb
             idVendor: 0x1234
             idProduct: 0x5678
-            in_ep: 0x66
+            in_ep: 0x82
             out_ep: 0x01
             profile: TM-U220
 
@@ -252,8 +250,8 @@ isolate the error and then create an issue on the GitHub project page.
 
 If you want or need to you can manually set the code page.
 For this please use the ``charcode()``-function.
-You can set any key-value that is in ``CHARCODE``.
-If something is wrong, an ``CharCodeError`` will be raised.
+You can set any code page that is listed for your printer in :ref:`available-profiles`.
+If the code page is not part of the profile, a ``KeyError`` will be raised.
 After you have manually set the code page the printer won't change it anymore.
 You can revert to normal behavior by setting charcode to ``AUTO``.
 

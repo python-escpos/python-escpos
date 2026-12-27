@@ -3,7 +3,7 @@
 Installation
 ============
 
-:Last Reviewed: 2023-08-10
+:Last Reviewed: 2026-12-27
 
 Installation with PIP
 ---------------------
@@ -14,8 +14,12 @@ so you can simply enter:
 
         pip install python-escpos[all]
 
-This should install all necessary dependencies. Apart from that
-python-escpos is for some versions also available as a Debian package.
+This should install all necessary Python dependencies.
+On Linux and macOS the options `all` and `cups` build ``pycups`` from source.
+This requires a C compiler, the Python headers and the CUPS development files
+(on Debian and Ubuntu: ``gcc``, ``python3-dev`` and ``libcups2-dev``).
+
+Apart from that python-escpos is for some versions also available as a Debian package.
 If you want to always benefit from the newest stable releases you should
 always install from PyPi.
 If you use the ``--pre`` parameter for ``pip``, you will get the latest

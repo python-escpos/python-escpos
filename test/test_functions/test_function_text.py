@@ -27,6 +27,11 @@ def test_text(text: str):
         instance.text(text)
         write.assert_called_with(text)
 
+def test_text_empty() -> None:
+    printer = get_printer()
+    printer.text("")
+    assert printer.output == b""
+
 
 def test_block_text() -> None:
     printer = get_printer()

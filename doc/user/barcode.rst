@@ -1,7 +1,7 @@
 Printing Barcodes
 -----------------
 
-:Last Reviewed: 2023-08-10
+:Last Reviewed: 2026-12-27
 
 Many printers implement barcode printing natively.
 These hardware rendered barcodes are fast but the supported

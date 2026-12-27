@@ -242,7 +242,7 @@ class MagicEncode:
     def force_encoding(self, encoding):
         """Set a fixed encoding. The change is emitted right away.
 
-        From now one, this buffer will switch the code page anymore.
+        From now on, this buffer will not switch the code page anymore.
         However, it will still keep track of the current code page.
         """
         if not encoding:
