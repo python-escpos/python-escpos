@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the USB printer driver.
 
 :author: python-escpos developers
@@ -7,9 +6,10 @@
 :copyright: Copyright (c) 2012-2023 Bashlinux and python-escpos
 :license: MIT
 """
+
 import functools
 import logging
-from typing import Dict, Literal, Optional, Type, Union
+from typing import Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError, USBNotFoundError
@@ -74,10 +74,10 @@ class Usb(Escpos):
 
     def __init__(
         self,
-        idVendor: Optional[int] = None,
-        idProduct: Optional[int] = None,
-        usb_args: Dict[str, Union[str, int]] = {},
-        timeout: Union[int, float] = 0,
+        idVendor: int | None = None,
+        idProduct: int | None = None,
+        usb_args: dict[str, str | int] = {},
+        timeout: int | float = 0,
         in_ep: int = 0x82,
         out_ep: int = 0x01,
         *args,
@@ -103,9 +103,7 @@ class Usb(Escpos):
         if idProduct:
             self.usb_args["idProduct"] = idProduct
 
-        self._device: Union[
-            Literal[False], Literal[None], Type[usb.core.Device]
-        ] = False
+        self._device: Literal[False] | Literal[None] | type[usb.core.Device] = False
 
     @dependency_usb
     def open(self, raise_not_found: bool = True) -> None:
@@ -124,12 +122,9 @@ class Usb(Escpos):
 
         # Open device
         try:
-            self.device: Optional[Type[usb.core.Device]] = usb.core.find(
-                **self.usb_args
-            )
+            self.device: type[usb.core.Device] | None = usb.core.find(**self.usb_args)
             assert self.device, USBNotFoundError(
-                f"Device {tuple(self.usb_args.values())} not found"
-                + " or cable not plugged in."
+                f"Device {tuple(self.usb_args.values())} not found" + " or cable not plugged in."
             )
             self._check_driver()
             self._configure_usb()
@@ -137,10 +132,7 @@ class Usb(Escpos):
             # Raise exception or log error and cancel
             self.device = None
             if raise_not_found:
-                raise DeviceNotFoundError(
-                    f"Unable to open USB printer on {tuple(self.usb_args.values())}:"
-                    + f"\n{e}"
-                )
+                raise DeviceNotFoundError(f"Unable to open USB printer on {tuple(self.usb_args.values())}:" + f"\n{e}")
             else:
                 logging.error("USB device %s not found", tuple(self.usb_args.values()))
                 return
@@ -155,7 +147,7 @@ class Usb(Escpos):
         This helps enable this library to work on Windows.
         """
         if self.device and self.device.backend.__module__.endswith("libusb1"):
-            check_driver: Optional[bool] = None
+            check_driver: bool | None = None
 
             try:
                 check_driver = self.device.is_kernel_driver_active(0)
@@ -190,17 +182,19 @@ class Usb(Escpos):
         self.device.write(self.out_ep, msg, self.timeout)
 
     def _read(self) -> bytes:
-        """Read a data buffer and return it to the caller."""
+        """Read a data buffer and return it to the caller.
+
+        The buffer is as large as the biggest bulk packet (512 bytes), because
+        libusb reports an overflow when a packet does not fit into it.
+        """
         assert self.device
-        return self.device.read(self.in_ep, 16)
+        return self.device.read(self.in_ep, 512)
 
     @dependency_usb
     def close(self) -> None:
         """Release USB interface."""
         if not self._device:
             return
-        logging.info(
-            "Closing Usb connection to printer %s", tuple(self.usb_args.values())
-        )
+        logging.info("Closing Usb connection to printer %s", tuple(self.usb_args.values()))
         usb.util.dispose_resources(self._device)
         self._device = False

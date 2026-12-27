@@ -8,7 +8,6 @@
 :license: MIT
 """
 
-
 import pytest
 
 
@@ -33,11 +32,11 @@ def test_add_padding_into_cols(driver) -> None:
     """
 
     output = driver._add_padding_into_cols(
-        text_list=["col1", "col2", "col3"],
-        widths=[6, 6, 6],
-        align=["center", "left", "right"],
+        text_list=["col1", "col2", "col3", "col 4"],
+        widths=[6, 6, 6, 6],
+        align=["center", "left", "right", "justify"],
     )
-    assert output == [" col1 ", "col2  ", "  col3"]
+    assert output == [" col1 ", "col2  ", "  col3", "col  4"]
 
 
 @pytest.mark.parametrize("text_list", ["", [], None])
@@ -55,7 +54,7 @@ def test_software_columns_invalid_args(driver, text_list, widths, align) -> None
 
     bad_args = [bad_text_list, bad_widths, bad_align]
     for kwargs in bad_args:
-        with pytest.raises(Exception):
+        with pytest.raises((TypeError, ValueError)):
             driver.software_columns(**kwargs)
         driver.close()
 
@@ -69,7 +68,7 @@ def test_software_columns_invalid_args(driver, text_list, widths, align) -> None
     ],
 )
 @pytest.mark.parametrize("widths", [[10, 10, 10], [10], 30])
-@pytest.mark.parametrize("align", [["center", "left", "right"], ["center"], "center"])
+@pytest.mark.parametrize("align", [["center", "left", "right"], ["center"], "justify"])
 def test_software_columns_valid_args(driver, text_list, widths, align) -> None:
     """
     GIVEN a dummy printer object
@@ -78,3 +77,25 @@ def test_software_columns_valid_args(driver, text_list, widths, align) -> None:
     """
     driver.software_columns(text_list=text_list, widths=widths, align=align)
     driver.close()
+
+
+@pytest.mark.parametrize(
+    "total_width, n_cols, row",
+    [
+        (32, 3, "         x         x         x"),
+        (48, 5, "        x        x        x        x        x"),
+        (42, 4, "         x         x         x         x"),
+        (30, 3, "         x         x         x"),
+    ],
+)
+def test_software_columns_total_width(driver, total_width, n_cols, row) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN a single total width is passed, that may not be a multiple of the number of columns
+    THEN check the columns have the same size and the row is not wider than the total width
+    """
+    driver.magic.force_encoding("CP437")
+    driver.clear()
+    driver.software_columns(text_list=["x"] * n_cols, widths=total_width, align="right")
+    assert driver.output.decode() == f"{row}\n"
+    assert len(row) <= total_width

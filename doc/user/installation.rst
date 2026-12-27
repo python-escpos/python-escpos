@@ -21,6 +21,16 @@ always install from PyPi.
 If you use the ``--pre`` parameter for ``pip``, you will get the latest
 pre-release.
 
+.. note::
+
+   The PyPI package name is ``python-escpos``. The unrelated and discontinued
+   package named ``escpos`` uses the same ``escpos`` import name-space and can
+   shadow python-escpos if both are installed in the same environment. If an
+   import such as ``from escpos.printer import Usb`` fails with
+   ``ImportError: cannot import name 'DeviceNotFoundError' from
+   'escpos.exceptions'``, remove the ``escpos`` package and reinstall
+   ``python-escpos`` in a clean environment.
+
 The following installation options exist:
 
  * `all`: install all packages available for this platform
@@ -39,7 +49,7 @@ and that the capabilities data is properly integrated.
 When packaging from source please read the developer
 information in :ref:`developer-manual-repository`.
 
-If your packaging method breaks the resource system from setuptools,
+If your packaging method breaks the package resources (``importlib.resources``),
 it might be necessary to supply the path to the capabilities file:
 :ref:`advanced-usage-change-capabilities-profile`.
 

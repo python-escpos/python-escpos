@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """Main class.
 
 This module contains the abstract base class :py:class:`Escpos`.
@@ -9,19 +8,21 @@ This module contains the abstract base class :py:class:`Escpos`.
 :copyright: Copyright (c) 2012-2017 Bashlinux and python-escpos
 :license: MIT
 """
+
 from __future__ import annotations
 
+import logging
+import re
 import textwrap
 import time
 import warnings
 from abc import ABCMeta, abstractmethod  # abstract base class support
 from re import match as re_match
 from types import TracebackType
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal
 
 import barcode
 import qrcode
-import six
 from barcode.writer import ImageWriter
 
 from escpos.capabilities import get_profile
@@ -74,6 +75,12 @@ from .constants import (
     PANEL_BUTTON_ON,
     PAPER_FULL_CUT,
     PAPER_PART_CUT,
+    PRINTER_ID,
+    PRINTER_ID_BLOCK_FOOTER,
+    PRINTER_ID_BLOCK_HEADER,
+    PRINTER_ID_BLOCK_MAX_SIZE,
+    PRINTER_ID_INFO,
+    PRINTER_ID_SINGLE_BYTE_INFO,
     QR_ECLEVEL_H,
     QR_ECLEVEL_L,
     QR_ECLEVEL_M,
@@ -83,11 +90,12 @@ from .constants import (
     QR_MODEL_2,
     RT_MASK_LOWPAPER,
     RT_MASK_NOPAPER,
-    RT_MASK_ONLINE,
+    RT_MASK_OFFLINE,
     RT_MASK_PAPER,
     RT_STATUS_ONLINE,
     RT_STATUS_PAPER,
     SET_FONT,
+    SET_PRINT_SPEED,
     SHEET_ROLL_MODE,
     SHEET_SLIP_MODE,
     SLIP_EJECT,
@@ -105,8 +113,11 @@ from .exceptions import (
     ImageWidthError,
     SetVariableError,
     TabPosError,
+    ValidationError,
 )
 from .magicencode import MagicEncode
+
+logger = logging.getLogger(__name__)
 
 # Remove special characters and whitespaces of the supported barcode names,
 # convert to uppercase and map them to their original names.
@@ -116,14 +127,16 @@ HW_BARCODE_NAMES = {
     for name in bc_type
 }
 SW_BARCODE_NAMES = {
-    "".join([char for char in name.upper() if char.isalnum()]): name
-    for name in barcode.PROVIDED_BARCODES
+    "".join([char for char in name.upper() if char.isalnum()]): name for name in barcode.PROVIDED_BARCODES
 }
 
-Alignment = Union[Literal["center", "left", "right"], str]
+Alignment = Literal["center", "left", "right", "justify"] | str
+PrinterIdInfo = Literal[
+    "model_id", "type_id", "version_id", "firmware", "manufacturer", "model_name", "serial", "fonts"
+]
 
 
-class Escpos(object, metaclass=ABCMeta):
+class Escpos(metaclass=ABCMeta):
     """ESC/POS Printer object.
 
     This class is the abstract base class for an Esc/Pos-printer. The printer implementations are children of this
@@ -134,7 +147,10 @@ class Escpos(object, metaclass=ABCMeta):
     #   False -> Not initialized
     #   None -> Initialized but not connected
     #   object -> The connection object (Usb(), Serial(), Network(), etc.)
-    _device: Union[Literal[False], Literal[None], object] = False
+    _device: Literal[False] | Literal[None] | object = False
+
+    #: False when the connection cannot read the answer to ``GS I`` from the printer.
+    _printer_id_supported: bool = True
 
     # sleep time in fragments:
     _sleep_in_fragment_ms: int = 0
@@ -146,14 +162,16 @@ class Escpos(object, metaclass=ABCMeta):
         """
         self.profile = get_profile(profile)
         self.magic = MagicEncode(self, **(magic_encode_args or {}))
-        self.kanji_encoding: Optional[str] = None
+        # Track the value of the current font.
+        self._font: str | None = None
+        self.kanji_encoding: str | None = None
 
     def __del__(self):
         """Call self.close upon deletion."""
         self.close()
 
     @property
-    def device(self) -> Union[Literal[None], object]:
+    def device(self) -> Literal[None] | object:
         """Implements a self-open mechanism.
 
         An attempt to get the property before open the connection
@@ -166,7 +184,7 @@ class Escpos(object, metaclass=ABCMeta):
         return self._device
 
     @device.setter
-    def device(self, new_device: Union[Literal[False], Literal[None], object]):
+    def device(self, new_device: Literal[False] | Literal[None] | object):
         self._device = new_device
 
     def open(self):
@@ -216,7 +234,7 @@ class Escpos(object, metaclass=ABCMeta):
         high_density_vertical: bool = True,
         high_density_horizontal: bool = True,
         impl: str = "bitImageRaster",
-        fragment_height: int = 960,
+        fragment_height: int = 72,
         center: bool = False,
     ) -> None:
         """Print an image.
@@ -241,35 +259,19 @@ class Escpos(object, metaclass=ABCMeta):
         :param high_density_vertical: print in high density in vertical direction *default:* True
         :param high_density_horizontal: print in high density in horizontal direction *default:* True
         :param impl: choose image printing mode between `bitImageRaster`, `graphics` or `bitImageColumn`
-        :param fragment_height: Images larger than this will be split into multiple fragments *default:* 960
+        :param fragment_height: Images taller than this are sent in fragments of this many rows, which keeps
+            each fragment small for the printer's receive buffer. The sleep set with
+            :meth:`.set_sleep_in_fragment()` runs after each fragment. Does not apply to `bitImageColumn`.
+            *default:* 72
         :param center: Center image horizontally *default:* False
 
         """
         im = EscposImage(img_source)
 
-        try:
-            if self.profile.profile_data["media"]["width"]["pixels"] == "Unknown":
-                print(
-                    "The media.width.pixel field of the printer profile is not set. "
-                    + "The center flag will have no effect."
-                )
-
-            max_width = int(self.profile.profile_data["media"]["width"]["pixels"])
-
-            if im.width > max_width:
-                raise ImageWidthError(f"{im.width} > {max_width}")
-
-            if center:
-                im.center(max_width)
-        except KeyError:
-            # If the printer's pixel width is not known, print anyways...
-            pass
-        except ValueError:
-            # If the max_width cannot be converted to an int, print anyways...
-            pass
-
-        if im.height > fragment_height:
-            fragments = im.split(fragment_height)
+        if im.height > fragment_height and impl != "bitImageColumn":
+            # Dither the whole image once, so the dithering does not restart
+            # at the top of each fragment and leave a line there.
+            fragments = EscposImage(im.dithered()).split(fragment_height)
             for fragment in fragments:
                 self.image(
                     fragment,
@@ -277,29 +279,43 @@ class Escpos(object, metaclass=ABCMeta):
                     high_density_horizontal=high_density_horizontal,
                     impl=impl,
                     fragment_height=fragment_height,
+                    center=center,
                 )
                 self._sleep_in_fragment()
             return
 
+        try:
+            max_width = int(self.profile.profile_data["media"]["width"]["pixels"])
+
+            if im.width > max_width:
+                raise ImageWidthError(f"{im.width} > {max_width}")
+
+            if center:
+                im.center(max_width)
+        except (KeyError, TypeError, ValueError):
+            # If the printer's pixel width is missing, None, or cannot be
+            # converted to an int, print anyways...
+            if center:
+                logger.warning(
+                    "The media.width.pixel field of the printer profile is not set. "
+                    "The center flag will have no effect."
+                )
+
         if impl == "bitImageRaster":
             # GS v 0, raster format bit image
-            density_byte = (0 if high_density_horizontal else 1) + (
-                0 if high_density_vertical else 2
-            )
+            density_byte = (0 if high_density_horizontal else 1) + (0 if high_density_vertical else 2)
             header = (
                 GS
                 + b"v0"
                 + bytes((density_byte,))
-                + self._int_low_high(im.width_bytes, 2)
-                + self._int_low_high(im.height, 2)
+                + im.width_bytes.to_bytes(2, "little")
+                + im.height.to_bytes(2, "little")
             )
             self._raw(header + im.to_raster_format())
 
         if impl == "graphics":
             # GS ( L raster format graphics
-            img_header = self._int_low_high(im.width, 2) + self._int_low_high(
-                im.height, 2
-            )
+            img_header = im.width.to_bytes(2, "little") + im.height.to_bytes(2, "little")
             tone = b"0"
             colors = b"1"
             ym = b"\x01" if high_density_vertical else b"\x02"
@@ -311,19 +327,12 @@ class Escpos(object, metaclass=ABCMeta):
 
         if impl == "bitImageColumn":
             # ESC *, column format bit image
-            density_byte = (1 if high_density_horizontal else 0) + (
-                32 if high_density_vertical else 0
-            )
-            header = (
-                ESC
-                + b"*"
-                + six.int2byte(density_byte)
-                + self._int_low_high(im.width, 2)
-            )
-            outp = [ESC + b"3" + six.int2byte(16)]  # Adjust line-feed size
+            density_byte = (1 if high_density_horizontal else 0) + (32 if high_density_vertical else 0)
+            header = ESC + b"*" + density_byte.to_bytes() + im.width.to_bytes(2, "little")
+            outp = [LINESPACING_FUNCS[180] + int.to_bytes(0)]  # Set line-feed to 0
             for blob in im.to_column_format(high_density_vertical):
                 outp.append(header + blob + b"\n")
-            outp.append(ESC + b"2")  # Reset line-feed size
+            outp.append(LINESPACING_RESET)  # Reset line-feed size
             self._raw(b"".join(outp))
 
     def _image_send_graphics_data(self, m, fn, data) -> None:
@@ -333,7 +342,7 @@ class Escpos(object, metaclass=ABCMeta):
         :param fn: Function number to use, as byte
         :param data: Data to send
         """
-        header = self._int_low_high(len(data) + 2, 2)
+        header = (len(data) + 2).to_bytes(2, "little")
         self._raw(GS + b"(L" + header + m + fn + data)
 
     def qr(
@@ -345,7 +354,7 @@ class Escpos(object, metaclass=ABCMeta):
         native=False,
         center=False,
         impl=None,
-        image_arguments: Optional[dict] = None,
+        image_arguments: dict | None = None,
     ) -> None:
         """Print QR Code for the provided string.
 
@@ -358,7 +367,7 @@ class Escpos(object, metaclass=ABCMeta):
             by all printers).
         :param native: True to render the code on the printer, False to render the code as an image and send it to the
             printer (Default)
-        :param center: Centers the code *default:* False
+        :param center: Centers the code. With native, the alignment is reset to left afterwards. *default:* False
         :param impl: Image-printing-implementation, refer to :meth:`.image()` for details
         :param image_arguments: arguments passed to :meth:`.image()`.
             Replaces `impl` and `center`. If `impl` or `center` are set, they will overwrite `image_arguments`.
@@ -369,9 +378,7 @@ class Escpos(object, metaclass=ABCMeta):
         if not 1 <= size <= 16:
             raise ValueError("Invalid block size (must be 1-16)")
         if model not in [QR_MODEL_1, QR_MODEL_2, QR_MICRO]:
-            raise ValueError(
-                "Invalid QR model (must be one of QR_MODEL_1, QR_MODEL_2, QR_MICRO)"
-            )
+            raise ValueError("Invalid QR model (must be one of QR_MODEL_1, QR_MODEL_2, QR_MICRO)")
         if content == "":
             # Handle edge case by printing nothing.
             return
@@ -391,18 +398,14 @@ class Escpos(object, metaclass=ABCMeta):
                 image_arguments["center"] = center
             # Map ESC/POS error correction levels to python 'qrcode' library constant and render to an image
             if model != QR_MODEL_2:
-                raise ValueError(
-                    "Invalid QR model for qrlib rendering (must be QR_MODEL_2)"
-                )
+                raise ValueError("Invalid QR model for qrlib rendering (must be QR_MODEL_2)")
             python_qr_ec = {
                 QR_ECLEVEL_H: qrcode.constants.ERROR_CORRECT_H,
                 QR_ECLEVEL_L: qrcode.constants.ERROR_CORRECT_L,
                 QR_ECLEVEL_M: qrcode.constants.ERROR_CORRECT_M,
                 QR_ECLEVEL_Q: qrcode.constants.ERROR_CORRECT_Q,
             }
-            qr_code = qrcode.QRCode(
-                version=None, box_size=size, border=1, error_correction=python_qr_ec[ec]
-            )
+            qr_code = qrcode.QRCode(version=None, box_size=size, border=1, error_correction=python_qr_ec[ec])
             qr_code.add_data(content)
             qr_code.make(fit=True)
             qr_img = qr_code.make_image()
@@ -416,23 +419,22 @@ class Escpos(object, metaclass=ABCMeta):
             return
 
         if center:
-            raise NotImplementedError(
-                "Centering not implemented for native QR rendering"
-            )
+            self._raw(TXT_STYLE["align"]["center"])
 
         # Native 2D code printing
         cn = b"1"  # Code type for QR code
         # Select model: 1, 2 or micro.
-        self._send_2d_code_data(
-            six.int2byte(65), cn, six.int2byte(48 + model) + six.int2byte(0)
-        )
+        self._send_2d_code_data(int.to_bytes(65), cn, (48 + model).to_bytes() + int.to_bytes(0))
         # Set dot size.
-        self._send_2d_code_data(six.int2byte(67), cn, six.int2byte(size))
+        self._send_2d_code_data(int.to_bytes(67), cn, size.to_bytes())
         # Set error correction level: L, M, Q, or H
-        self._send_2d_code_data(six.int2byte(69), cn, six.int2byte(48 + ec))
+        self._send_2d_code_data(int.to_bytes(69), cn, (48 + ec).to_bytes())
         # Send content & print
-        self._send_2d_code_data(six.int2byte(80), cn, content.encode("utf-8"), b"0")
-        self._send_2d_code_data(six.int2byte(81), cn, b"", b"0")
+        self._send_2d_code_data(int.to_bytes(80), cn, content.encode("utf-8"), b"0")
+        self._send_2d_code_data(int.to_bytes(81), cn, b"", b"0")
+
+        if center:
+            self._raw(TXT_STYLE["align"]["left"])
 
     def _send_2d_code_data(self, fn, cn, data, m=b"") -> None:
         """Calculate and send correct data length for`GS ( k`.
@@ -444,28 +446,8 @@ class Escpos(object, metaclass=ABCMeta):
         """
         if len(m) > 1 or len(cn) != 1 or len(fn) != 1:
             raise ValueError("cn and fn must be one byte each.")
-        header = self._int_low_high(len(data) + len(m) + 2, 2)
+        header = (len(data) + len(m) + 2).to_bytes(2, "little")
         self._raw(GS + b"(k" + header + cn + fn + m + data)
-
-    @staticmethod
-    def _int_low_high(inp_number: int, out_bytes: int) -> bytes:
-        """Generate multiple bytes for a number: In lower and higher parts, or more parts as needed.
-
-        :param inp_number: Input number
-        :param out_bytes: The number of bytes to output (1 - 4).
-        """
-        max_input = 256 << (out_bytes * 8) - 1
-        if not 1 <= out_bytes <= 4:
-            raise ValueError("Can only output 1-4 bytes")
-        if not 0 <= inp_number <= max_input:
-            raise ValueError(
-                f"Number too large. Can only output up to {max_input} in {out_bytes} bytes"
-            )
-        outp = b""
-        for _ in range(0, out_bytes):
-            outp += six.int2byte(inp_number % 256)
-            inp_number //= 256
-        return outp
 
     def charcode(self, code: str = "AUTO") -> None:
         """Set Character Code Table.
@@ -509,9 +491,7 @@ class Escpos(object, metaclass=ABCMeta):
             return False
 
         bounds, regex = BARCODE_FORMATS[bc]
-        return any(bound[0] <= len(code) <= bound[1] for bound in bounds) and re_match(
-            regex, code
-        )
+        return any(bound[0] <= len(code) <= bound[1] for bound in bounds) and re_match(regex, code)
 
     def _dpi(self) -> int:
         """Printer's DPI resolution."""
@@ -527,7 +507,7 @@ class Escpos(object, metaclass=ABCMeta):
             except (KeyError, TypeError, ZeroDivisionError):
                 # Value on error.
                 dpi = 180
-                print(f"No printer's DPI info was found: Defaulting to {dpi}.")
+                logger.warning("No printer's DPI info was found: Defaulting to %s.", dpi)
             self.profile.profile_data["media"]["dpi"] = dpi
         return dpi
 
@@ -542,7 +522,7 @@ class Escpos(object, metaclass=ABCMeta):
         align_ct: bool = True,
         function_type=None,
         check: bool = True,
-        force_software: Union[bool, str] = False,
+        force_software: bool | str = False,
     ) -> None:
         """Print barcode.
 
@@ -603,13 +583,11 @@ class Escpos(object, metaclass=ABCMeta):
             "hw": [mode for mode in hw_modes if self.profile.supports(mode)] or None,
             "sw": [mode for mode in sw_modes if self.profile.supports(mode)] or None,
         }
-        if (not capable["hw"] and not capable["sw"]) or (
-            not capable["sw"] and force_software
-        ):
+        if (not capable["hw"] and not capable["sw"]) or (not capable["sw"] and force_software):
             raise BarcodeTypeError(
-                f"""Profile {
-                    self.profile.profile_data['name']
-                } - hw barcode: {capable['hw']}, sw barcode: {capable['sw']}"""
+                f"""Profile {self.profile.profile_data["name"]} - hw barcode: {capable["hw"]}, sw barcode: {
+                    capable["sw"]
+                }"""
             )
 
         bc_alnum = "".join([char for char in bc.upper() if char.isalnum()])
@@ -628,7 +606,7 @@ class Escpos(object, metaclass=ABCMeta):
             if force_software in capable["sw"] and isinstance(force_software, str):
                 # Force to a specific mode
                 impl = force_software
-            print(f"Using {impl} software barcode renderer")
+            logger.info("Using %s software barcode renderer", impl)
             # Set barcode type
             bc = capable_bc["sw"] or bc
             # Get mm per point of the printer
@@ -645,11 +623,9 @@ class Escpos(object, metaclass=ABCMeta):
             )
             return
 
-        print("Using hardware barcode renderer")
+        logger.info("Using hardware barcode renderer")
         bc = capable_bc["hw"] or bc
-        self._hw_barcode(
-            code, bc, height, width, pos, font, align_ct, function_type, check
-        )
+        self._hw_barcode(code, bc, height, width, pos, font, align_ct, function_type, check)
 
     def _hw_barcode(
         self,
@@ -660,7 +636,7 @@ class Escpos(object, metaclass=ABCMeta):
         pos: str = "BELOW",
         font: str = "A",
         align_ct: bool = True,
-        function_type: Optional[str] = None,
+        function_type: str | None = None,
         check: bool = True,
     ) -> None:
         """Print Barcode.
@@ -746,30 +722,23 @@ class Escpos(object, metaclass=ABCMeta):
         function_type = function_type or ft_guess[0]
 
         if not function_type or not BARCODE_TYPES.get(function_type.upper()):
-            raise BarcodeTypeError(
-                (
-                    f"Barcode '{bc}' not valid for barcode function type "
-                    f"{function_type}"
-                )
-            )
+            raise BarcodeTypeError(f"Barcode '{bc}' not valid for barcode function type {function_type}")
         bc_types = BARCODE_TYPES[function_type.upper()]
 
         if check and not self.check_barcode(bc, code):
-            raise BarcodeCodeError(
-                f"Barcode '{code}' not in a valid format for type '{bc}'"
-            )
+            raise BarcodeCodeError(f"Barcode '{code}' not in a valid format for type '{bc}'")
 
         # Align Bar Code()
         if align_ct:
             self._raw(TXT_STYLE["align"]["center"])
         # Height
         if 1 <= height <= 255:
-            self._raw(BARCODE_HEIGHT + six.int2byte(height))
+            self._raw(BARCODE_HEIGHT + height.to_bytes())
         else:
             raise BarcodeSizeError(f"height = {height}")
         # Width
         if 2 <= width <= 6:
-            self._raw(BARCODE_WIDTH + six.int2byte(width))
+            self._raw(BARCODE_WIDTH + width.to_bytes())
         else:
             raise BarcodeSizeError(f"width = {width}")
         # Font
@@ -790,7 +759,7 @@ class Escpos(object, metaclass=ABCMeta):
         self._raw(bc_types[bc.upper()])
 
         if function_type.upper() == "B":
-            self._raw(six.int2byte(len(code)))
+            self._raw(len(code).to_bytes())
 
         # Print Code
         if code:
@@ -806,9 +775,9 @@ class Escpos(object, metaclass=ABCMeta):
         barcode_type: str,
         data: str,
         impl: str = "bitImageColumn",
-        module_height: Union[int, float] = 5,
-        module_width: Union[int, float] = 0.2,
-        text_distance: Union[int, float] = 5,
+        module_height: int | float = 5,
+        module_width: int | float = 0.2,
+        text_distance: int | float = 5,
         font_size: int = 10,
         center: bool = True,
     ):
@@ -863,9 +832,7 @@ class Escpos(object, metaclass=ABCMeta):
 
         # Check if barcode type exists
         if barcode_type not in barcode.PROVIDED_BARCODES:
-            raise BarcodeTypeError(
-                f"Barcode type {barcode_type} not supported by software barcode renderer"
-            )
+            raise BarcodeTypeError(f"Barcode type {barcode_type} not supported by software barcode renderer")
 
         # Render the barcode
         barcode_class = barcode.get_barcode_class(barcode_type)
@@ -925,15 +892,34 @@ class Escpos(object, metaclass=ABCMeta):
         Text has to be encoded in Unicode.
 
         :param txt: text to be printed
-        :param font: font to be used, can be :code:`a` or :code:`b`
-        :param columns: amount of columns
+        :param font: font used to look up the wrapping column count when
+            ``columns`` is not set, can be :code:`a` or :code:`b`. This does
+            not switch the active printer font; call ``set(font=...)`` or
+            ``set_with_default(font=...)`` first when the printed text should
+            use a different font.
+        :param columns: amount of columns. Overrides the profile column count
+            looked up from ``font`` when set.
         :return: None
         """
         col_count = self.profile.get_columns(font) if columns is None else columns
         self.text(textwrap.fill(txt, col_count))
 
     @staticmethod
+    def _justify(txt: str, width: int) -> str:
+        """Justify-text on left AND right sides by padding spaces.
+
+        code by: Georgina Skibinski https://stackoverflow.com/a/66087666
+        suggested by agordon @https://github.com/python-escpos/python-escpos/pull/652
+        """
+        prev_txt = txt
+        while (length := width - len(txt)) > 0:
+            txt = re.sub(r"(\s+)", r"\1 ", txt, count=length)
+            if txt == prev_txt:
+                break
+        return txt.rjust(width)
+
     def _padding(
+        self,
         text: str,
         width: int,
         align: Alignment = "center",
@@ -949,6 +935,10 @@ class Escpos(object, metaclass=ABCMeta):
             text = f"{text:<{width}}"
         elif align == "right":
             text = f"{text:>{width}}"
+        elif align == "justify":
+            text = self._justify(text, width)
+        else:
+            raise ValueError("Expected a valid alignment: center|left|right|justify")
 
         return text
 
@@ -981,11 +971,8 @@ class Escpos(object, metaclass=ABCMeta):
         Reorder the wrapped items into an array of text columns.
         """
         n_cols = len(text_list)
-        wrapped = [
-            textwrap.wrap(text, widths[i], break_long_words=False)
-            for i, text in enumerate(text_list)
-        ]
-        max_len = max(*[len(text_group) for text_group in wrapped])
+        wrapped = [textwrap.wrap(text, widths[i], break_long_words=False) for i, text in enumerate(text_list)]
+        max_len = max(0, *[len(text_group) for text_group in wrapped])
         text_colums = []
         for i in range(max_len):
             row = ["" for _ in range(n_cols)]
@@ -1002,15 +989,13 @@ class Escpos(object, metaclass=ABCMeta):
         align: list[Alignment],
     ) -> list:
         """Add padding, width and alignment into the items of a list of strings."""
-        return [
-            self._padding(text, widths[i], align[i]) for i, text in enumerate(text_list)
-        ]
+        return [self._padding(text, widths[i], align[i]) for i, text in enumerate(text_list)]
 
     def software_columns(
         self,
         text_list: list,
-        widths: Union[list[int], int],
-        align: Union[list[Alignment], Alignment],
+        widths: list[int] | int,
+        align: list[Alignment] | Alignment,
     ) -> None:
         """Print a list of strings arranged horizontally in columns.
 
@@ -1026,10 +1011,14 @@ class Escpos(object, metaclass=ABCMeta):
             If the list of alignment items is shorter than the list of strings then
             the last alignment of the list will be applied till the last string (column).
         """
+        if not all([text_list, widths, align]):
+            raise TypeError("Value can't be of type None")
+
         n_cols = len(text_list)
 
         if isinstance(widths, int):
-            widths = [round(widths / n_cols)]
+            # Round down, so that a row is never wider than the total width.
+            widths = [widths // n_cols]
         widths = list(self._repeat_last(widths, max_iterations=n_cols))
 
         if isinstance(align, str):
@@ -1043,20 +1032,20 @@ class Escpos(object, metaclass=ABCMeta):
 
     def set(
         self,
-        align: Optional[str] = None,
-        font: Optional[str] = None,
-        bold: Optional[bool] = None,
-        underline: Optional[int] = None,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
-        density: Optional[int] = None,
-        invert: Optional[bool] = None,
-        smooth: Optional[bool] = None,
-        flip: Optional[bool] = None,
-        normal_textsize: Optional[bool] = None,
-        double_width: Optional[bool] = None,
-        double_height: Optional[bool] = None,
-        custom_size: Optional[bool] = None,
+        align: str | None = None,
+        font: str | None = None,
+        bold: bool | None = None,
+        underline: int | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        density: int | None = None,
+        invert: bool | None = None,
+        smooth: bool | None = None,
+        flip: bool | None = None,
+        normal_textsize: bool | None = None,
+        double_width: bool | None = None,
+        double_height: bool | None = None,
+        custom_size: bool | None = None,
     ) -> None:
         """Set text properties by sending them to the printer.
 
@@ -1086,14 +1075,9 @@ class Escpos(object, metaclass=ABCMeta):
         :param flip: True enables upside-down printing
         """
         if custom_size:
-            if (
-                isinstance(width, int)
-                and isinstance(height, int)
-                and 1 <= width <= 8
-                and 1 <= height <= 8
-            ):
+            if isinstance(width, int) and isinstance(height, int) and 1 <= width <= 8 and 1 <= height <= 8:
                 size_byte = TXT_STYLE["width"][width] + TXT_STYLE["height"][height]
-                self._raw(TXT_SIZE + six.int2byte(size_byte))
+                self._raw(TXT_SIZE + size_byte.to_bytes())
             else:
                 raise SetVariableError()
         elif normal_textsize or double_height or double_width:
@@ -1118,8 +1102,12 @@ class Escpos(object, metaclass=ABCMeta):
             self._raw(TXT_STYLE["bold"][bold])
         if underline is not None:
             self._raw(TXT_STYLE["underline"][underline])
-        if font is not None:
-            self._raw(SET_FONT(six.int2byte(self.profile.get_font(font))))
+        if font is not None and font != self._font:
+            self._raw(SET_FONT(self.profile.get_font(font).to_bytes()))
+            self._font = font
+            # Force a fresh code page selection as required by some printer
+            # models (confirmed: NT-5890K).
+            self.magic.reset_encoding()
         if align is not None:
             self._raw(TXT_STYLE["align"][align])
 
@@ -1131,19 +1119,19 @@ class Escpos(object, metaclass=ABCMeta):
 
     def set_with_default(
         self,
-        align: Optional[str] = "left",
-        font: Optional[str] = "a",
-        bold: Optional[bool] = False,
-        underline: Optional[int] = 0,
-        width: Optional[int] = 1,
-        height: Optional[int] = 1,
-        density: Optional[int] = 9,
-        invert: Optional[bool] = False,
-        smooth: Optional[bool] = False,
-        flip: Optional[bool] = False,
-        double_width: Optional[bool] = False,
-        double_height: Optional[bool] = False,
-        custom_size: Optional[bool] = False,
+        align: str | None = "left",
+        font: str | None = "a",
+        bold: bool | None = False,
+        underline: int | None = 0,
+        width: int | None = 1,
+        height: int | None = 1,
+        density: int | None = 9,
+        invert: bool | None = False,
+        smooth: bool | None = False,
+        flip: bool | None = False,
+        double_width: bool | None = False,
+        double_height: bool | None = False,
+        custom_size: bool | None = False,
     ) -> None:
         """Set default text properties by sending them to the printer.
 
@@ -1195,7 +1183,7 @@ class Escpos(object, metaclass=ABCMeta):
             custom_size=custom_size,
         )
 
-    def line_spacing(self, spacing: Optional[int] = None, divisor: int = 180) -> None:
+    def line_spacing(self, spacing: int | None = None, divisor: int = 180) -> None:
         """Set line character spacing.
 
         If no spacing is given, we reset it to the default.
@@ -1217,15 +1205,11 @@ class Escpos(object, metaclass=ABCMeta):
         if divisor not in LINESPACING_FUNCS:
             raise ValueError("divisor must be either 360, 180 or 60")
         if divisor in [360, 180] and (not (0 <= spacing <= 255)):
-            raise ValueError(
-                "spacing must be a int between 0 and 255 when divisor is 360 or 180"
-            )
+            raise ValueError("spacing must be a int between 0 and 255 when divisor is 360 or 180")
         if divisor == 60 and (not (0 <= spacing <= 85)):
-            raise ValueError(
-                "spacing must be a int between 0 and 85 when divisor is 60"
-            )
+            raise ValueError("spacing must be a int between 0 and 85 when divisor is 60")
 
-        self._raw(LINESPACING_FUNCS[divisor] + six.int2byte(spacing))
+        self._raw(LINESPACING_FUNCS[divisor] + spacing.to_bytes())
 
     def cut(self, mode: str = "FULL", feed: bool = True) -> None:
         """Cut paper.
@@ -1239,7 +1223,7 @@ class Escpos(object, metaclass=ABCMeta):
         :raises ValueError: if mode not in ('FULL', 'PART')
         """
         if not feed:
-            self._raw(GS + b"V" + six.int2byte(66) + b"\x00")
+            self._raw(GS + b"V" + int.to_bytes(66) + b"\x00")
             return
 
         self.print_and_feed(6)
@@ -1326,6 +1310,10 @@ class Escpos(object, metaclass=ABCMeta):
         """
         if hw.upper() == "INIT":
             self._raw(HW_INIT)
+            # ESC @ resets all settings including the active code page.
+            # Force a fresh code page selection.
+            self.magic.reset_encoding()
+            self._font = None
         elif hw.upper() == "SELECT":
             self._raw(HW_SELECT)
         elif hw.upper() == "RESET":
@@ -1343,7 +1331,7 @@ class Escpos(object, metaclass=ABCMeta):
         """
         if 0 <= n <= 255:
             # ESC d n
-            self._raw(ESC + b"d" + six.int2byte(n))
+            self._raw(ESC + b"d" + n.to_bytes())
         else:
             raise ValueError("n must be betwen 0 and 255")
 
@@ -1370,15 +1358,13 @@ class Escpos(object, metaclass=ABCMeta):
         elif ctl.upper() == "CR":
             self._raw(CTL_CR)
         elif ctl.upper() == "HT":
-            if not (
-                0 <= count <= 32 and 1 <= tab_size <= 255 and count * tab_size < 256
-            ):
+            if not (0 <= count <= 32 and 1 <= tab_size <= 255 and count * tab_size < 256):
                 raise TabPosError()
             else:
                 # Set tab positions
                 self._raw(CTL_SET_HT)
                 for iterator in range(1, count):
-                    self._raw(six.int2byte(iterator * tab_size))
+                    self._raw((iterator * tab_size).to_bytes())
                 self._raw(NUL)
         elif ctl.upper() == "VT":
             self._raw(CTL_VT)
@@ -1412,7 +1398,7 @@ class Escpos(object, metaclass=ABCMeta):
         else:
             self._raw(PANEL_BUTTON_OFF)
 
-    def query_status(self, mode: bytes) -> bytes:
+    def query_status(self, mode: bytes, raise_not_valid=False) -> bytes:
         """Query the printer for its status.
 
         Returns byte array containing it.
@@ -1420,10 +1406,36 @@ class Escpos(object, metaclass=ABCMeta):
         :param mode: Integer that sets the status mode queried to the printer.
             - RT_STATUS_ONLINE: Printer status.
             - RT_STATUS_PAPER: Paper sensor.
+        :param raise_not_valid: Default False.
+                                False to log error but do not raise exception.
+        :raises: :py:exc:`~escpos.exceptions.ValidationError`
         """
         self._raw(mode)
         status = self._read()
+        is_valid = self._check_valid_response(status)
+        if not is_valid:
+            logging.error("Invalid status data: Couldn't get a valid printer response.")
+            if raise_not_valid:
+                raise ValidationError("An attemp to read a response value from the device returned an invalid response")
+            return b""
         return status
+
+    def _check_valid_response(self, resp: bytes) -> bool:
+        """Check a byte to be a valid ESC/POS response.
+
+        Check if a byte is in the format 0xx1xx10 which is the unique way to
+        distinguish a possible printer's response from other bytes.
+
+        A printer response is obtained after a Real Time Status Query command (DLE EOT).
+
+        :param resp: A byte containing the printer's response.
+        """
+        if len(resp) == 0 or len(resp) > 1:
+            return False
+        # Check bits 7 or 0 are not 1
+        is_valid_7_0 = (resp[0] & 0b10000001) == 0b00000000
+        # Return True if additionally bits 4 and 1 are 1
+        return is_valid_7_0 and (resp[0] & 0b00010010) == 0b00010010
 
     def is_online(self) -> bool:
         """Query the online status of the printer.
@@ -1432,8 +1444,9 @@ class Escpos(object, metaclass=ABCMeta):
         """
         status = self.query_status(RT_STATUS_ONLINE)
         if len(status) == 0:
+            logging.warning("Unknown online status data")
             return False
-        return not (status[0] & RT_MASK_ONLINE)
+        return not (status[0] & RT_MASK_OFFLINE == RT_MASK_OFFLINE)
 
     def paper_status(self) -> int:  # could be IntEnum
         """Query the paper status of the printer.
@@ -1445,7 +1458,8 @@ class Escpos(object, metaclass=ABCMeta):
         """
         status = self.query_status(RT_STATUS_PAPER)
         if len(status) == 0:
-            return 2
+            logging.warning("Unknown paper status data")
+            return 0
         if status[0] & RT_MASK_NOPAPER == RT_MASK_NOPAPER:
             return 0
         if status[0] & RT_MASK_LOWPAPER == RT_MASK_LOWPAPER:
@@ -1454,6 +1468,88 @@ class Escpos(object, metaclass=ABCMeta):
             return 2
         # not reached
         return 0
+
+    def printer_id(self, info: PrinterIdInfo = "model_id", raise_not_valid: bool = False) -> bytes:
+        r"""Query the printer for its ID with the ``GS I`` command.
+
+        The printer answers ``model_id``, ``type_id`` and ``version_id`` with a single byte.
+        The other values come back as a block, and this method returns only its data:
+        the ``0x5F`` header and the ``NUL`` footer are removed.
+        A printer that has no value for a block, such as no serial number,
+        sends an empty block, and this method returns ``b""`` without an error.
+
+        Not every printer supports every value. Check your printer's manual.
+        ``GS I`` is not a real-time command: while the printer is offline,
+        for example with the cover open, it answers only after the error is cleared.
+        A printer that does not answer can make the connection raise its own
+        timeout error, for example on USB or network connections.
+
+        Example::
+
+            p.printer_id("model_name")  # b'TM-T88V'
+            p.printer_id("model_id")  # b'\x20'
+
+        :param info: The ID to query. One of:
+
+            - ``model_id``: printer model ID (one byte)
+            - ``type_id``: type ID (one byte)
+            - ``version_id``: version ID (one byte)
+            - ``firmware``: firmware version
+            - ``manufacturer``: manufacturer name
+            - ``model_name``: printer model name
+            - ``serial``: serial number
+            - ``fonts``: font of the language
+        :param raise_not_valid: Default False.
+                                False to log an error and return ``b""`` on an invalid response.
+                                True to tell an invalid response from an empty block.
+        :returns: the ID data as bytes, or ``b""`` if the response is not valid.
+        :raises: :py:exc:`ValueError` for an unknown ``info``,
+            :py:exc:`NotImplementedError` if the connection cannot read from the printer,
+            :py:exc:`~escpos.exceptions.ValidationError` for an invalid response
+            when ``raise_not_valid`` is set
+        """
+        try:
+            n = PRINTER_ID_INFO[info]
+        except KeyError:
+            raise ValueError(f"Unknown printer ID info '{info}'. Use one of: {', '.join(PRINTER_ID_INFO)}") from None
+        if not self._printer_id_supported:
+            raise NotImplementedError(f"{type(self).__name__} cannot read the printer ID")
+
+        self._raw(PRINTER_ID + bytes((n,)))
+
+        if info in PRINTER_ID_SINGLE_BYTE_INFO:
+            resp = bytes(self._read())
+            if len(resp) == 1:
+                return resp
+        else:
+            resp = self._read_printer_id_block()
+            if (
+                len(resp) <= PRINTER_ID_BLOCK_MAX_SIZE
+                and resp.startswith(PRINTER_ID_BLOCK_HEADER)
+                and resp.endswith(PRINTER_ID_BLOCK_FOOTER)
+            ):
+                return resp[len(PRINTER_ID_BLOCK_HEADER) : -len(PRINTER_ID_BLOCK_FOOTER)]
+
+        logging.error("Invalid printer ID data for '%s': %r", info, resp)
+        if raise_not_valid:
+            raise ValidationError(f"An attempt to read the printer ID '{info}' returned an invalid response: {resp!r}")
+        return b""
+
+    def _read_printer_id_block(self) -> bytes:
+        """Read a ``GS I`` block response up to its ``NUL`` footer.
+
+        A block can be longer than one read returns, so read until the footer,
+        an empty read, or the largest possible block.
+        """
+        resp = b""
+        while len(resp) < PRINTER_ID_BLOCK_MAX_SIZE:
+            chunk = self._read()
+            if not chunk:
+                break
+            resp += bytes(chunk)
+            if PRINTER_ID_BLOCK_FOOTER in resp:
+                return resp[: resp.index(PRINTER_ID_BLOCK_FOOTER) + 1]
+        return resp
 
     def target(self, type: str = "ROLL") -> None:
         """Select where to print to.
@@ -1505,7 +1601,137 @@ class Escpos(object, metaclass=ABCMeta):
         if not 1 <= duration <= 9:
             raise ValueError("duration must be between 1 and 9")
 
-        self._raw(BUZZER + six.int2byte(times) + six.int2byte(duration))
+        self._raw(BUZZER + times.to_bytes() + duration.to_bytes())
+
+    def set_print_speed(self, speed: int) -> None:
+        """Set the print speed of the printer.
+
+        Please note that accepted speed values vary between printer models.
+
+        :param speed: Integer between 1 and 17, indicates the print speed.
+        :returns: None
+        """
+        if not 1 <= speed <= 17:
+            raise ValueError("speed must be between 1 and 17")
+
+        self._raw(SET_PRINT_SPEED + speed.to_bytes(1, "big"))
+
+    def _check_persistent_print_quality_support(self) -> None:
+        """Require a transport that can read user setting replies."""
+        if type(self)._read is Escpos._read:
+            raise NotImplementedError("Persistent print quality requires a bidirectional transport")
+
+    def _read_user_setting_response(self, header: bytes) -> bytes:
+        """Read a complete NUL-terminated user setting reply, including fragmented replies."""
+        response = bytearray()
+        deadline = time.monotonic() + 5
+        for _ in range(64):
+            if len(response) >= 64 or time.monotonic() >= deadline:
+                break
+            chunk = self._read()
+            # USB can deliver an empty packet between complete reply frames.
+            response.extend(chunk)
+            start = response.find(header)
+            if start >= 0:
+                end = response.find(NUL, start + len(header))
+                if end >= 0:
+                    return bytes(response[start + len(header) : end])
+        raise ValidationError("A complete user setting response was not received")
+
+    def _query_customized_setting(self, number: int) -> int:
+        """Query one customized setting with GS ( E Function 6."""
+        self._raw(GS + b"(E\x02\x00\x06" + bytes([number]))
+        response = self._read_user_setting_response(b"\x37\x27" + str(number).encode("ascii") + b"\x1f")
+        if not 1 <= len(response) <= 5 or not response.isdigit():
+            raise ValidationError("Invalid customized setting value")
+        value = int(response)
+        if value > 65535:
+            raise ValidationError("Customized setting value is out of range")
+        return value
+
+    def get_persistent_print_quality(self) -> dict[str, int]:
+        """Read saved print density and speed with Epson GS ( E Function 6.
+
+        This queries NV settings without changing them or resetting the printer.
+        The saved speed can differ from a temporary override set by
+        :meth:`set_print_speed`. Reading requires a bidirectional transport;
+        blocking reads are subject to that transport's timeout.
+        USB reads use PyUSB's default timeout; ``Usb(timeout=...)`` controls writes.
+
+        Values are returned as the printer's unsigned 16-bit customized values
+        for parameters 5 (density) and 6 (speed). Their meaning and supported
+        ranges depend on the model; consult its command reference.
+
+        :return: Dictionary with the raw ``density`` and ``speed`` setting values.
+        :raises NotImplementedError: If the transport cannot return raw setting replies.
+        :raises ValidationError: If a response is incomplete or contains an invalid value.
+        """
+        self._check_persistent_print_quality_support()
+        density = self._query_customized_setting(5)
+        speed = self._query_customized_setting(6)
+        return {"density": density, "speed": speed}
+
+    def set_persistent_print_quality(self, *, density: int | None = None, speed: int | None = None) -> None:
+        """Save print density and speed with Epson GS ( E Function 5.
+
+        This enters user setting mode, writes only the supplied settings, reads
+        them back to verify, then leaves setting mode and resets the printer. Call
+        only while printing is stopped and the receive/print buffers are empty.
+        Do not call for every receipt: the values survive power cycles.
+
+        This resets text formatting and code page state. If communication fails,
+        settings may already have changed; do not automatically retry. Blocking
+        reads are subject to the underlying transport's timeout.
+        USB reads use PyUSB's default timeout; ``Usb(timeout=...)`` controls writes.
+
+        Only use this on printers that document customized values 5 and 6.
+        The accepted ranges and meanings are model-dependent. Values use the
+        unsigned 16-bit representation in the model's command reference.
+        The connection may need to be reopened after the software reset.
+        CUPS, LP, File and Dummy cannot provide the required raw replies.
+
+        For example, TM-T88V density 6 means 130% and speed 1 is the slowest.
+        This differs from the legacy ``set(density=...)`` command.
+
+        :param density: Customized value for parameter 5, an integer from 0 to 65535.
+        :param speed: Customized value for parameter 6, an integer from 0 to 65535.
+            Omitted parameters remain unchanged; supply at least one parameter.
+        :raises ValueError: If a level is invalid or no setting is supplied.
+        :raises NotImplementedError: If the transport cannot return raw setting replies.
+        :raises ValidationError: If entering setting mode or verifying the saved values fails.
+        """
+        values = {}
+        for name, level in (("density", density), ("speed", speed)):
+            if level is not None and (type(level) is not int or not 0 <= level <= 65535):
+                raise ValueError(f"{name} must be an unsigned 16-bit integer")
+        if density is not None:
+            values[5] = density
+        if speed is not None:
+            values[6] = speed
+        if not values:
+            raise ValueError("Supply density or speed")
+        self._check_persistent_print_quality_support()
+        exit_command = GS + b"(E\x04\x00\x02OUT"
+        self.hw("INIT")
+        try:
+            self._raw(GS + b"(E\x03\x00\x01IN")
+            if self._read_user_setting_response(b"\x37\x20"):
+                raise ValidationError("Unexpected user setting mode response")
+            payload = b"\x05" + b"".join(
+                bytes([number]) + value.to_bytes(2, "little") for number, value in values.items()
+            )
+            self._raw(GS + b"(E" + len(payload).to_bytes(2, "little") + payload)
+            for number, expected in values.items():
+                if self._query_customized_setting(number) != expected:
+                    raise ValidationError("Customized setting readback did not match")
+        except BaseException:
+            try:
+                self._raw(exit_command)
+            except Exception:
+                # Keep the original error visible, e.g. when the connection dropped.
+                logger.exception("Could not leave user setting mode")
+            raise
+        self._raw(exit_command)
 
     def _enter_kanji_mode(self) -> None:
         """Enter Kanji mode."""
@@ -1586,7 +1812,7 @@ class Escpos(object, metaclass=ABCMeta):
             n |= 0x04
         if double_height:
             n |= 0x08
-        self._raw(KANJI_PRINT_MODE + six.int2byte(n))
+        self._raw(KANJI_PRINT_MODE + n.to_bytes())
         self.set_kanji_underline(underline)
 
     def set_kanji_underline(
@@ -1603,7 +1829,7 @@ class Escpos(object, metaclass=ABCMeta):
             1 = Set underline with 1 dot width.
             2 = Set underline with 2 dot width.
         """
-        self._raw(KANJI_UNDERLINE + six.int2byte(underline))
+        self._raw(KANJI_UNDERLINE + underline.to_bytes())
 
     def define_user_defined_kanji(
         self,
@@ -1692,7 +1918,7 @@ class Escpos(object, metaclass=ABCMeta):
         :param right_spacing: The right spacing.
         """
         self._raw(
-            KANJI_SET_SPACING + six.int2byte(left_spacing) + six.int2byte(right_spacing)
+            KANJI_SET_SPACING + left_spacing.to_bytes() + right_spacing.to_bytes()
         )
 
     def set_kanji_quadruple_size(
@@ -1703,7 +1929,7 @@ class Escpos(object, metaclass=ABCMeta):
 
         :param enable: Enable quadruple size.
         """
-        self._raw(KANJI_SET_QUADRUPLE_SIZE + six.int2byte(int(enable)))
+        self._raw(KANJI_SET_QUADRUPLE_SIZE + int(enable).to_bytes())
 
     def set_kanji_font(
         self,
@@ -1717,7 +1943,7 @@ class Escpos(object, metaclass=ABCMeta):
             2 font C
             Some fonts may not be available on all printers.
         """
-        self._raw(KANJI_SET_CHAR_STYLE + b"\x02\x00\x30" + six.int2byte(font))
+        self._raw(KANJI_SET_CHAR_STYLE + b"\x02\x00\x30" + font.to_bytes())
 
 
 class EscposIO:
@@ -1740,9 +1966,7 @@ class EscposIO:
     After the `with`-statement the printer automatically cuts the paper if `autocut` is `True`.
     """
 
-    def __init__(
-        self, printer: Escpos, autocut: bool = True, autoclose: bool = True, **kwargs
-    ) -> None:
+    def __init__(self, printer: Escpos, autocut: bool = True, autoclose: bool = True, **kwargs) -> None:
         """Initialize object.
 
         :param printer: An EscPos-printer object
@@ -1793,12 +2017,15 @@ class EscposIO:
         """
         self.printer.close()
 
-    def __enter__(self, **kwargs: Any) -> "EscposIO":
+    def __enter__(self, **kwargs: Any) -> EscposIO:
         """Enter context."""
         return self
 
     def __exit__(
-        self, type: type[BaseException], value: BaseException, traceback: TracebackType
+        self,
+        type: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
     ) -> None:
         """Cut and close if configured.
 

@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the LP printer driver.
 
 :author: python-escpos developers
@@ -12,8 +11,9 @@ import functools
 import logging
 import subprocess
 import sys
-from typing import Literal, Optional, Union
+from typing import Literal
 
+from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
 
@@ -33,10 +33,7 @@ def dependency_linux_lp(func):
     def wrapper(*args, **kwargs):
         """Throw a RuntimeError if not on a non-Windows system."""
         if not is_usable():
-            raise RuntimeError(
-                "This printer driver depends on LP which is not "
-                "available on Windows systems."
-            )
+            raise RuntimeError("This printer driver depends on LP which is not available on Windows systems.")
         return func(*args, **kwargs)
 
     return wrapper
@@ -53,6 +50,9 @@ class LP(Escpos):
         :parts: 1
 
     """
+
+    # _read() reports the state of the print queue, not the printer's answer.
+    _printer_id_supported = False
 
     @staticmethod
     def is_usable() -> bool:
@@ -76,7 +76,7 @@ class LP(Escpos):
         self.auto_flush = kwargs.get("auto_flush", False)
         self._flushed = False
 
-        self._device: Union[Literal[False], Literal[None], subprocess.Popen] = False
+        self._device: Literal[False] | Literal[None] | subprocess.Popen = False
 
     @property
     def printers(self) -> dict:
@@ -135,7 +135,7 @@ class LP(Escpos):
             self.printer_name = self.printer_name or self._get_system_default_printer()
             assert self.printer_name in self.printers, "Incorrect printer name"
             # Open device
-            self.device: Optional[subprocess.Popen] = subprocess.Popen(
+            self.device: subprocess.Popen | None = subprocess.Popen(
                 ["lp", "-d", self.printer_name, "-t", self.job_name, "-o", "raw"],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
@@ -146,13 +146,30 @@ class LP(Escpos):
             self.device = None
             if raise_not_found:
                 raise DeviceNotFoundError(
-                    f"Unable to start a print job for the printer {self.printer_name}:"
-                    + f"\n{e}"
+                    f"Unable to start a print job for the printer {self.printer_name}:" + f"\n{e}"
                 )
             else:
                 logging.error("LP printing %s not available", self.printer_name)
                 return
         logging.info("LP printer enabled")
+
+    def _check_persistent_print_quality_support(self) -> None:
+        """Reject device queries because LP only reports print queue status."""
+        raise NotImplementedError("Persistent print quality requires raw printer replies, unavailable through LP")
+
+    def _read(self) -> bytes:
+        """Return the byte corresponding to the RT status response.
+
+        Respond on/offline given the accepting state of the print queue.
+        """
+        p_name = subprocess.run(
+            ["lpstat", "-a", self.printer_name],
+            capture_output=True,
+            text=True,
+        )
+        if p_name.returncode > 0 or "Rejecting Jobs" in p_name.stdout:
+            return bytes([RT_MASK_OFFLINE])
+        return bytes([RT_MASK_ONLINE])
 
     def close(self) -> None:
         """Stop the subprocess."""

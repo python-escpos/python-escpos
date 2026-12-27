@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the Serial printer driver.
 
 :author: python-escpos developers
@@ -8,10 +7,9 @@
 :license: MIT
 """
 
-
 import functools
 import logging
-from typing import Literal, Optional, Union
+from typing import Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -79,9 +77,9 @@ class Serial(Escpos):
         devfile: str = "",
         baudrate: int = 9600,
         bytesize: int = 8,
-        timeout: Union[int, float] = 1,
-        parity: Optional[str] = None,
-        stopbits: Optional[int] = None,
+        timeout: int | float = 1,
+        parity: str | None = None,
+        stopbits: int | None = None,
         xonxoff: bool = False,
         dsrdtr: bool = True,
         *args,
@@ -114,7 +112,7 @@ class Serial(Escpos):
         self.xonxoff = xonxoff
         self.dsrdtr = dsrdtr
 
-        self._device: Union[Literal[False], Literal[None], serial.Serial] = False
+        self._device: Literal[False] | Literal[None] | serial.Serial = False
 
     @dependency_pyserial
     def open(self, raise_not_found: bool = True) -> None:
@@ -133,7 +131,7 @@ class Serial(Escpos):
 
         try:
             # Open device
-            self.device: Optional[serial.Serial] = serial.Serial(
+            self.device: serial.Serial | None = serial.Serial(
                 port=self.devfile,
                 baudrate=self.baudrate,
                 bytesize=self.bytesize,
@@ -147,9 +145,7 @@ class Serial(Escpos):
             # Raise exception or log error and cancel
             self.device = None
             if raise_not_found:
-                raise DeviceNotFoundError(
-                    f"Unable to open serial printer on {self.devfile}:\n{e}"
-                )
+                raise DeviceNotFoundError(f"Unable to open serial printer on {self.devfile}:\n{e}")
             else:
                 logging.error("Serial device %s not found", self.devfile)
                 return

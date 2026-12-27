@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """Magic Encode.
 
 This module tries to convert an UTF-8 string to an encoded string for the printer.
@@ -12,11 +11,7 @@ The code is based on the encoding-code in py-xml-escpos by @fvdsn.
 :license: MIT
 """
 
-
 import re
-from builtins import bytes
-
-import six
 
 from .codepages import CodePages
 from .constants import CODEPAGE_CHANGE
@@ -56,10 +51,8 @@ class Encoder:
         encoding = CodePages.get_encoding_name(encoding)
         if encoding not in self.codepages:
             raise ValueError(
-                (
-                    f'Encoding "{encoding}" cannot be used for the current profile. '
-                    f'Valid encodings are: {",".join(self.codepages.keys())}'
-                )
+                f'Encoding "{encoding}" cannot be used for the current profile. '
+                f"Valid encodings are: {','.join(self.codepages.keys())}"
             )
         return encoding
 
@@ -81,9 +74,7 @@ class Encoder:
             for i in range(0, 128):
                 codepoint = i + 128
                 try:
-                    encodable_chars[i] = bytes([codepoint]).decode(
-                        codepage["python_encode"]
-                    )
+                    encodable_chars[i] = bytes([codepoint]).decode(codepage["python_encode"])
                 except UnicodeDecodeError:
                     # Non-encodable character, just skip it
                     pass
@@ -104,9 +95,7 @@ class Encoder:
         if encoding in self.available_characters:
             return self.available_characters[encoding]
         codepage_char_list = self._get_codepage_char_list(encoding)
-        codepage_char_map = dict(
-            (utf8, i + 128) for (i, utf8) in enumerate(codepage_char_list)
-        )
+        codepage_char_map = dict((utf8, i + 128) for (i, utf8) in enumerate(codepage_char_list))
         self.available_characters[encoding] = codepage_char_map
         return codepage_char_map
 
@@ -148,9 +137,7 @@ class Encoder:
         :param defaultchar: Fallback for non-encodable characters
         """
         codepage_char_map = self._get_codepage_char_map(encoding)
-        output_bytes = bytes(
-            [self._encode_char(char, codepage_char_map, defaultchar) for char in text]
-        )
+        output_bytes = bytes([self._encode_char(char, codepage_char_map, defaultchar) for char in text])
         return output_bytes
 
     def __encoding_sort_func(self, item):
@@ -216,9 +203,7 @@ class MagicEncode:
     insert an error character.
     """
 
-    def __init__(
-        self, driver, encoding=None, disabled=False, defaultsymbol="?", encoder=None
-    ):
+    def __init__(self, driver, encoding=None, disabled=False, defaultsymbol="?", encoder=None):
         """Initialize magic encode.
 
         :param driver:
@@ -239,6 +224,20 @@ class MagicEncode:
         self.encoding = self.encoder.get_encoding_name(encoding) if encoding else None
         self.defaultsymbol = defaultsymbol
         self.disabled = disabled
+
+    def reset_encoding(self):
+        """Invalidate cached encoding state after a printer-side code page reset.
+
+        Some printers silently reset their active code page after certain
+        commands (e.g. image rendering, font switches, hardware initialization).
+        Calling this method discards both the cached current encoding and the
+        set of previously-used encodings so that the next write() call
+        performs a fresh code page selection and re-emits CODEPAGE_CHANGE.
+
+        See https://github.com/python-escpos/python-escpos/pull/729
+        """
+        self.encoding = None
+        self.encoder.used_encodings.clear()
 
     def force_encoding(self, encoding):
         """Set a fixed encoding. The change is emitted right away.
@@ -293,17 +292,13 @@ class MagicEncode:
     def write_with_encoding(self, encoding, text):
         """Write the text and inject necessary code page switches."""
         if text is not None and type(text) is not str:
-            raise Error(
-                f"The supplied text has to be Unicode, but is of type {type(text)}."
-            )
+            raise Error(f"The supplied text has to be Unicode, but is of type {type(text)}.")
 
         # We always know the current code page; if the new code page
         # is different, emit a change command.
         if encoding != self.encoding:
             self.encoding = encoding
-            self.driver._raw(
-                CODEPAGE_CHANGE + six.int2byte(self.encoder.get_sequence(encoding))
-            )
+            self.driver._raw(CODEPAGE_CHANGE + self.encoder.get_sequence(encoding).to_bytes())
 
         if text:
             self.driver._raw(self.encoder.encode(text, encoding))

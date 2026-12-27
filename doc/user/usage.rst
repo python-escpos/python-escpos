@@ -57,7 +57,44 @@ look like:
 
 ::
 
-    p = printer.Usb(0x2730, 0x0fff, 0, 0x81, 0x02)
+    p = printer.Usb(0x2730, 0x0fff, in_ep=0x81, out_ep=0x02)
+
+**Several printers of the same model**
+
+When two printers share the same "Vendor ID" and "Product ID", pick one by its
+USB serial number. Anything in ``usb_args`` is passed on to ``usb.core.find()``
+of `PyUSB <https://github.com/pyusb/pyusb>`_, which compares it with the device's
+attributes:
+
+::
+
+    p1 = printer.Usb(0x04b8, 0x0202, usb_args={"serial_number": "4E334A0012345"})
+    p2 = printer.Usb(0x04b8, 0x0202, usb_args={"serial_number": "4E334A0067890"})
+
+To list the serial numbers of the connected printers:
+
+::
+
+    import usb.core
+
+    for dev in usb.core.find(find_all=True, idVendor=0x04b8, idProduct=0x0202):
+        print(dev.serial_number)
+
+``lsusb -v -d 04b8:0202 | grep iSerial`` shows them too.
+
+Not every printer reports a serial number. For any other rule, pass a function
+as ``custom_match``: it gets each device and returns ``True`` for the one to use.
+For example, to pick the printer plugged into a given USB port:
+
+::
+
+    p = printer.Usb(
+        0x04b8,
+        0x0202,
+        usb_args={"custom_match": lambda dev: dev.bus == 1 and dev.port_numbers == (1, 5)},
+    )
+
+The port path stays the same as long as the printer stays in the same port.
 
 Network printer
 ^^^^^^^^^^^^^^^
@@ -138,9 +175,13 @@ allow you to use the CLI, and skip some setup when using the library
 programmatically.
 
 The default configuration file is named ``config.yaml`` and uses the YAML
-format. For windows it is probably at::
+format. For Windows it is probably at::
 
-    %appdata%/python-escpos/config.yaml
+    %LOCALAPPDATA%/python-escpos/python-escpos/config.yaml
+
+For macOS::
+
+    $HOME/Library/Application Support/python-escpos/config.yaml
 
 And for Linux::
 
@@ -215,6 +256,48 @@ You can set any key-value that is in ``CHARCODE``.
 If something is wrong, an ``CharCodeError`` will be raised.
 After you have manually set the code page the printer won't change it anymore.
 You can revert to normal behavior by setting charcode to ``AUTO``.
+
+Arabic, Persian and Urdu text
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Arabic script is written from right to left, and most letters change their shape
+to join the letters next to them.
+``text()`` sends one code page character per letter, in the order they are stored.
+Unless your printer joins and reorders the letters itself, a word like ``عصير`` is
+printed with its letters apart and in reverse order
+(see `issue #633 <https://github.com/python-escpos/python-escpos/issues/633>`_).
+
+Printing the text as an image works on any printer that can print images.
+For example, `khatt <https://github.com/DrEssam97/khatt>`_ (``pip install "khatt>=0.10"``)
+draws Arabic text with its letters joined and in the right order, without any
+system libraries.
+Its ``receipt_image()`` lays out a whole receipt at the printer's width:
+
+.. code-block:: Python
+
+   import khatt
+   from escpos.printer import Usb
+
+   p = Usb(0x04b8, 0x0202, profile="TM-T88V")
+
+   receipt = khatt.receipt_image(
+       [
+           ("عصير برتقال", "٢٥ ج.م"),
+           ("كعكة", "١٥ ج.م"),
+           "---",
+           ("المجموع", "٤٠ ج.م"),
+       ],
+       width=512,  # the printer's width in dots (512 for the TM-T88V)
+       title="مقهى الخط",
+       footer="شكرًا لزيارتكم",
+   )
+   p.image(receipt)
+   p.cut()
+
+Each row is a line of text or an ``(item, price)`` pair, and ``"---"`` draws a
+divider. ``width`` must not be wider than the printer prints, which is
+``media.width.pixels`` in its profile.
+For other layouts, ``khatt.caption_image()`` draws any text as an image.
 
 Resolving bus timeout issues during printing images
 ---------------------------------------------------
@@ -319,8 +402,19 @@ Print with STAR TSP100 family
 Printer of the STAR TSP100 family do not have a native ESC/POS mode, which
 is why you will not be able to directly print with this library to the printer.
 
-More information on this topic can be found in the online documentation of
-`Star Micronics <https://www.starmicronics.com/help-center/knowledge-base/configure-tsp100-series-printers-esc-pos-mode/>`_
-and the `discussion in the python-escpos project <https://github.com/python-escpos/python-escpos/issues/410>`_.
+However, for Windows it is possible to use the
+`Win32Raw <https://python-escpos.readthedocs.io/en/latest/user/printers.html#win32raw>`_
+printer type instead by supplying the printer name.
+Only after enabling ESC/POS emulation found in the online documentation of
+`Star Micronics <https://www.starmicronics.com/help-center/knowledge-base/configure-tsp100-series-printers-esc-pos-mode/>`_.
+
+.. code-block:: Python
+
+    p = Win32Raw(<printer-name>)
+
+Currently it does not seem to be possible to emulate ESC/POS on Linux.
+
+More information on this topic can be found in the
+`discussion in the python-escpos project <https://github.com/python-escpos/python-escpos/issues/410>`_.
 
 

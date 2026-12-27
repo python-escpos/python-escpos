@@ -5,8 +5,8 @@ python-escpos - Python library to manipulate ESC/POS Printers
 Description
 ===========
 
-.. image:: https://readthedocs.org/projects/python-escpos/badge/?version=latest
-    :target: https://python-escpos.readthedocs.io/en/latest/?badge=latest
+.. image:: https://app.readthedocs.org/projects/python-escpos/badge/?version=latest
+    :target: https://app.readthedocs.org/projects/python-escpos/badge/?version=latest
     :alt: Documentation Status
 
 Python ESC/POS is a library which lets the user have access to all those printers handled
@@ -46,7 +46,7 @@ The basic usage is:
     from escpos.printer import Usb
 
     """ Seiko Epson Corp. Receipt Printer (EPSON TM-T88III) """
-    p = Usb(0x04b8, 0x0202, 0, profile="TM-T88III")
+    p = Usb(0x04b8, 0x0202, profile="TM-T88III")
     p.text("Hello World\n")
     p.image("logo.gif")
     p.barcode('4006381333931', 'EAN13', 64, 2, '', '')

@@ -8,9 +8,8 @@ This module contains the image format handler :py:class:`EscposImage`.
 :license: MIT
 """
 
-
 import math
-from typing import Iterator, Union
+from collections.abc import Iterator
 
 from PIL import Image, ImageOps
 
@@ -23,7 +22,7 @@ class EscposImage:
     PIL, rather than spend CPU cycles looping over pixels.
     """
 
-    def __init__(self, img_source: Union[Image.Image, str]) -> None:
+    def __init__(self, img_source: Image.Image | str) -> None:
         """Load in an image.
 
         :param img_source: PIL.Image, or filename to load one from.
@@ -73,18 +72,22 @@ class EscposImage:
         im = self._im.transpose(Image.ROTATE_270).transpose(Image.FLIP_LEFT_RIGHT)
         line_height = 24 if high_density_vertical else 8
         width_pixels, height_pixels = im.size
-        top = 0
-        left = 0
-        while left < width_pixels:
-            box = (left, top, left + line_height, top + height_pixels)
+
+        for left in range(0, width_pixels, line_height):
+            box = (left, 0, left + line_height, height_pixels)
             im_slice = im.transform((line_height, height_pixels), Image.EXTENT, box)
-            im_bytes = im_slice.tobytes()
-            yield (im_bytes)
-            left += line_height
+            yield im_slice.tobytes()
 
     def to_raster_format(self) -> bytes:
         """Convert image to raster-format binary."""
         return self._im.tobytes()
+
+    def dithered(self) -> Image.Image:
+        """Return the dithered image as black on white, so it can be loaded again unchanged.
+
+        :return: PIL image in mode `L` that only holds black and white pixels
+        """
+        return ImageOps.invert(self._im.convert("L"))
 
     def split(self, fragment_height: int):
         """Split an image into multiple fragments after fragment_height pixels.

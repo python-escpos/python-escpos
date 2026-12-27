@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the CupsPrinter printer driver.
 
 :author: python-escpos developers
@@ -11,8 +10,9 @@
 import functools
 import logging
 import tempfile
-from typing import Literal, Optional, Type, Union
+from typing import Literal
 
+from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
 
@@ -65,7 +65,7 @@ class CupsPrinter(Escpos):
 
         Requires ``pycups`` which in turn needs the cups development library package:
             - Ubuntu/Debian: ``libcups2-dev``
-            - OpenSuse/Fedora: ``cups-devel``
+            - openSUSE/Fedora: ``cups-devel``
 
     inheritance:
 
@@ -73,6 +73,9 @@ class CupsPrinter(Escpos):
         :parts: 1
 
     """
+
+    # _read() reports the state of the printer from CUPS, not its answer.
+    _printer_id_supported = False
 
     @staticmethod
     def is_usable() -> bool:
@@ -103,9 +106,7 @@ class CupsPrinter(Escpos):
         self.job_name = ""
         self.pending_job = False
 
-        self._device: Union[
-            Literal[False], Literal[None], Type[cups.Connection]
-        ] = False
+        self._device: Literal[False] | Literal[None] | type[cups.Connection] = False
 
     @property
     def printers(self) -> dict:
@@ -114,9 +115,7 @@ class CupsPrinter(Escpos):
             return self.device.getPrinters()
         return {}
 
-    def open(
-        self, job_name: str = "python-escpos", raise_not_found: bool = True
-    ) -> None:
+    def open(self, job_name: str = "python-escpos", raise_not_found: bool = True) -> None:
         """Set up a new print job and target the printer.
 
         A call to this method is required to send new jobs to
@@ -143,7 +142,7 @@ class CupsPrinter(Escpos):
 
         try:
             # Open device
-            self.device: Optional[Type[cups.Connection]] = cups.Connection()
+            self.device: type[cups.Connection] | None = cups.Connection()
             if self.device:
                 # Name validation, set default if no given name
                 self.printer_name = self.printer_name or self.device.getDefault()
@@ -153,13 +152,10 @@ class CupsPrinter(Escpos):
             self.device = None
             if raise_not_found:
                 raise DeviceNotFoundError(
-                    f"Unable to start a print job for the printer {self.printer_name}:"
-                    + f"\n{e}"
+                    f"Unable to start a print job for the printer {self.printer_name}:" + f"\n{e}"
                 )
             else:
-                logging.error(
-                    "CupsPrinter printing %s not available", self.printer_name
-                )
+                logging.error("CupsPrinter printing %s not available", self.printer_name)
                 return
         logging.info("CupsPrinter printer enabled")
 
@@ -198,16 +194,22 @@ class CupsPrinter(Escpos):
         self.tmpfile.close()
         self.pending_job = False
 
+    def _check_persistent_print_quality_support(self) -> None:
+        """Reject device queries because CUPS only reports print queue status."""
+        raise NotImplementedError("Persistent print quality requires raw printer replies, unavailable through CUPS")
+
     def _read(self) -> bytes:
-        """Return a single-item array with the accepting state of the print queue.
+        """Return the byte corresponding to the RT status response.
+
+        Respond on/offline given the accepting state of the print queue.
 
         states: idle = [3], printing a job = [4], stopped = [5]
         """
         printer = self.printers.get(self.printer_name, {})
         state = printer.get("printer-state")
         if not state or state in [4, 5]:
-            return b"8"  # offline
-        return b"0"  # online
+            return bytes([RT_MASK_OFFLINE])
+        return bytes([RT_MASK_ONLINE])
 
     def close(self) -> None:
         """Close CUPS connection.

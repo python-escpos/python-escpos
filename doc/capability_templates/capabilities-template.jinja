@@ -17,7 +17,17 @@
 {{ '.. _printer-label-' + item + ':' }}
 
 {{ draw_with_underline(printer.name) }}
-{{ escape_rst(printer.notes) }}
+{# The notes are plain text, not RST: an indented paragraph (e.g. a table of
+    vendor commands) must be emitted as a literal block, unescaped. #}
+{% for paragraph in (printer.notes|default('', true)).split('\n\n') %}
+{% if paragraph.startswith(' ') %}
+::
+
+{{ paragraph }}
+{% else %}
+{{ escape_rst(paragraph) }}
+{% endif %}
+{% endfor %}
 
 You can select this profile in python-escpos with this identifier: ``{{ item }}``.
 (Set parameter to `profile='{{ item }}'`.)
