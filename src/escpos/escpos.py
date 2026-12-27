@@ -28,29 +28,93 @@ from barcode.writer import ImageWriter
 from escpos.capabilities import get_profile
 from escpos.image import EscposImage
 
-from .constants import (BARCODE_FONT_A, BARCODE_FONT_B, BARCODE_FORMATS,
-                        BARCODE_HEIGHT, BARCODE_TXT_ABV, BARCODE_TXT_BLW,
-                        BARCODE_TXT_BTH, BARCODE_TXT_OFF, BARCODE_TYPES,
-                        BARCODE_WIDTH, BUZZER, CD_KICK_2, CD_KICK_5,
-                        CD_KICK_DEC_SEQUENCE, CTL_CR, CTL_FF, CTL_LF,
-                        CTL_SET_HT, CTL_VT, ESC, GS, HW_INIT, HW_RESET,
-                        HW_SELECT, LINE_DISPLAY_CLEAR, LINE_DISPLAY_CLOSE,
-                        LINE_DISPLAY_OPEN, LINESPACING_FUNCS,
-                        LINESPACING_RESET, NUL, PANEL_BUTTON_OFF,
-                        PANEL_BUTTON_ON, PAPER_FULL_CUT, PAPER_PART_CUT,
-                        PRINTER_ID, PRINTER_ID_BLOCK_FOOTER,
-                        PRINTER_ID_BLOCK_HEADER, PRINTER_ID_BLOCK_MAX_SIZE,
-                        PRINTER_ID_INFO, PRINTER_ID_SINGLE_BYTE_INFO,
-                        QR_ECLEVEL_H, QR_ECLEVEL_L, QR_ECLEVEL_M, QR_ECLEVEL_Q,
-                        QR_MICRO, QR_MODEL_1, QR_MODEL_2, RT_MASK_LOWPAPER,
-                        RT_MASK_NOPAPER, RT_MASK_OFFLINE, RT_MASK_PAPER,
-                        RT_STATUS_ONLINE, RT_STATUS_PAPER, SET_FONT,
-                        SET_PRINT_SPEED, SHEET_ROLL_MODE, SHEET_SLIP_MODE,
-                        SLIP_EJECT, SLIP_PRINT_AND_EJECT, SLIP_SELECT,
-                        TXT_NORMAL, TXT_SIZE, TXT_STYLE)
-from .exceptions import (BarcodeCodeError, BarcodeSizeError, BarcodeTypeError,
-                         CashDrawerError, ImageWidthError, SetVariableError,
-                         TabPosError, ValidationError)
+from .constants import (
+    BARCODE_FONT_A,
+    BARCODE_FONT_B,
+    BARCODE_FORMATS,
+    BARCODE_HEIGHT,
+    BARCODE_TXT_ABV,
+    BARCODE_TXT_BLW,
+    BARCODE_TXT_BTH,
+    BARCODE_TXT_OFF,
+    BARCODE_TYPES,
+    BARCODE_WIDTH,
+    BUZZER,
+    CD_KICK_2,
+    CD_KICK_5,
+    CD_KICK_DEC_SEQUENCE,
+    CTL_CR,
+    CTL_FF,
+    CTL_LF,
+    CTL_SET_HT,
+    CTL_VT,
+    ESC,
+    GS,
+    HW_INIT,
+    HW_RESET,
+    HW_SELECT,
+    ISO2022_JP_ASCII,
+    ISO2022_JP_JIS_X_0208_1983,
+    KANJI_DEFINE_USER_DEFINED,
+    KANJI_DELETE_USER_DEFINED,
+    KANJI_ENTER_KANJI_MODE,
+    KANJI_EXIT_KANJI_MODE,
+    KANJI_PRINT_MODE,
+    KANJI_SET_CHAR_STYLE,
+    KANJI_SET_ENCODING,
+    KANJI_SET_QUADRUPLE_SIZE,
+    KANJI_SET_SPACING,
+    KANJI_UNDERLINE,
+    LINE_DISPLAY_CLEAR,
+    LINE_DISPLAY_CLOSE,
+    LINE_DISPLAY_OPEN,
+    LINESPACING_FUNCS,
+    LINESPACING_RESET,
+    NUL,
+    PANEL_BUTTON_OFF,
+    PANEL_BUTTON_ON,
+    PAPER_FULL_CUT,
+    PAPER_PART_CUT,
+    PRINTER_ID,
+    PRINTER_ID_BLOCK_FOOTER,
+    PRINTER_ID_BLOCK_HEADER,
+    PRINTER_ID_BLOCK_MAX_SIZE,
+    PRINTER_ID_INFO,
+    PRINTER_ID_SINGLE_BYTE_INFO,
+    QR_ECLEVEL_H,
+    QR_ECLEVEL_L,
+    QR_ECLEVEL_M,
+    QR_ECLEVEL_Q,
+    QR_MICRO,
+    QR_MODEL_1,
+    QR_MODEL_2,
+    RT_MASK_LOWPAPER,
+    RT_MASK_NOPAPER,
+    RT_MASK_OFFLINE,
+    RT_MASK_PAPER,
+    RT_STATUS_ONLINE,
+    RT_STATUS_PAPER,
+    SET_FONT,
+    SET_PRINT_SPEED,
+    SHEET_ROLL_MODE,
+    SHEET_SLIP_MODE,
+    SLIP_EJECT,
+    SLIP_PRINT_AND_EJECT,
+    SLIP_SELECT,
+    TXT_NORMAL,
+    TXT_SIZE,
+    TXT_STYLE,
+)
+from .exceptions import (
+    BarcodeCodeError,
+    BarcodeSizeError,
+    BarcodeTypeError,
+    CashDrawerError,
+    ImageWidthError,
+    SetVariableError,
+    TabPosError,
+    ValidationError,
+)
 from .magicencode import MagicEncode
 
 logger = logging.getLogger(__name__)
@@ -100,6 +164,7 @@ class Escpos(metaclass=ABCMeta):
         self.magic = MagicEncode(self, **(magic_encode_args or {}))
         # Track the value of the current font.
         self._font: str | None = None
+        self.kanji_encoding: str | None = None
 
     def __del__(self):
         """Call self.close upon deletion."""
@@ -1048,7 +1113,7 @@ class Escpos(metaclass=ABCMeta):
         if align is not None:
             self._raw(TXT_STYLE["align"][align])
 
-        if density is not None and density >=0 and density < 9:
+        if density is not None and density >= 0 and density < 9:
             self._raw(TXT_STYLE["density"][density])
 
         if invert is not None:
@@ -1669,6 +1734,214 @@ class Escpos(metaclass=ABCMeta):
                 logger.exception("Could not leave user setting mode")
             raise
         self._raw(exit_command)
+
+    def _enter_kanji_mode(self) -> None:
+        """Enter Kanji mode."""
+        self._raw(KANJI_ENTER_KANJI_MODE)
+
+    def _exit_kanji_mode(self) -> None:
+        """Exit Kanji mode."""
+        self._raw(KANJI_EXIT_KANJI_MODE)
+
+    def kanji_text(self, text: str) -> None:
+        """Print Kanji text.
+
+        :param text: The Kanji text.
+        :param encoding: The encoding of the text.
+        :raises ValueError: If the Kanji encoding is not set.
+        """
+        if self.kanji_encoding is None:
+            raise ValueError("Kanji encoding not set")
+        elif self.kanji_encoding == "iso2022_jp":
+            # ISO-2022-JP encoding is a stateful encoding.
+            # We need to enter and exit Kanji mode.
+            self._iso2022jp_text(text)
+        else:
+            encoded_text = text.encode(self.kanji_encoding, "ignore")
+            self._enter_kanji_mode()
+            self._raw(encoded_text)
+            self._exit_kanji_mode()
+
+    def _iso2022jp_text(self, text: str) -> None:
+        """Print ISO-2022-JP text."""
+        encoded = text.encode("iso2022_jp", "ignore")
+        while len(encoded) > 0:
+            # find the next escape sequence
+            escape_pos = encoded.find(b"\x1b", 1)
+            if escape_pos == -1:
+                current_chunk = encoded
+                encoded = b""
+            else:
+                current_chunk = encoded[:escape_pos]
+                encoded = encoded[escape_pos:]
+
+            # find encoding
+            if not current_chunk.startswith(ESC):
+                # ASCII
+                self._raw(current_chunk)
+            elif current_chunk.startswith(ISO2022_JP_ASCII):
+                # ASCII
+                stripped = current_chunk[len(ISO2022_JP_ASCII) :]
+                self._raw(stripped)
+            elif current_chunk.startswith(ISO2022_JP_JIS_X_0208_1983):
+                # JIS X 0208-1983
+                stripped = current_chunk[len(ISO2022_JP_JIS_X_0208_1983) :]
+                self._enter_kanji_mode()
+                self._raw(stripped)
+                self._exit_kanji_mode()
+            else:
+                # unknown encoding
+                pretty_sequence = " ".join([hex(b) for b in current_chunk])
+                raise ValueError("Unimplemented ISO-2022-JP escape sequence: " + pretty_sequence)
+
+    def set_kanji_decoration(
+        self,
+        *,
+        double_width: bool = False,
+        double_height: bool = False,
+        underline: Literal[0, 1, 2] = 0,
+    ) -> None:
+        """Set the Kanji print mode.
+
+        :param double_width: Doubles the width of the text.
+        :param double_height: Doubles the height of the text.
+        :param underline: Underlines the text.
+        """
+        n: int = 0x00
+        if double_width:
+            n |= 0x04
+        if double_height:
+            n |= 0x08
+        self._raw(KANJI_PRINT_MODE + n.to_bytes())
+        self.set_kanji_underline(underline)
+
+    def set_kanji_underline(
+        self,
+        underline: Literal[0, 1, 2] = 0,
+    ) -> None:
+        """Set the Kanji underline mode.
+
+        Some printers may only support 1 dot width underline.
+
+        :param underline:
+            The underline mode.
+            0 = Unset underline.
+            1 = Set underline with 1 dot width.
+            2 = Set underline with 2 dot width.
+        """
+        self._raw(KANJI_UNDERLINE + underline.to_bytes())
+
+    def define_user_defined_kanji(
+        self,
+        code: bytes,
+        data: bytes,
+    ) -> None:
+        """Set a user defined Kanji character.
+
+        :param code: The Kanji code.
+        :param data: The Kanji data.
+        """
+        self._raw(KANJI_DEFINE_USER_DEFINED + code + data)
+
+    def delete_user_defined_kanji(
+        self,
+        code: bytes,
+    ) -> None:
+        """Delete a user defined Kanji character.
+
+        :param code: The Kanji code.
+        """
+        self._raw(KANJI_DELETE_USER_DEFINED + code)
+
+    def write_user_defined_kanji(
+        self,
+        code: bytes,
+    ) -> None:
+        """Write a user defined Kanji character.
+
+        :param code: The Kanji code.
+        """
+        self._enter_kanji_mode()
+        self._raw(code)
+        self._exit_kanji_mode()
+
+    def set_kanji_encoding(
+        self,
+        encoding: Literal[
+            "iso2022_jp",
+            "shift_jis",
+            "shift_jis_2004",
+            "euc_kr",  # FIXME test with real device,
+            "big5",  # FIXME test with real device,
+            "gb2312",  # FIXME test with real device,
+            "gb18030",  # FIXME test with real device,
+        ],
+    ) -> None:
+        """Select the Kanji encoding.
+
+        This command is available only for Japanese model printers.
+
+        :param code: Encoding.
+        :raises ValueError: If the encoding is invalid.
+
+        .. todo:: Test the encodings marked above with `FIXME` with a real device.
+        """
+        # Japanese model printer have several Kanji encoding modes.
+        if (
+            encoding == "iso2022_jp"
+            or encoding == "euc_kr"
+            or encoding == "big5"
+            or encoding == "gb2312"
+            or encoding == "gb18030"
+        ):
+            self._raw(KANJI_SET_ENCODING + b"\x00")
+            self.kanji_encoding = encoding
+        elif encoding == "shift_jis":
+            self._raw(KANJI_SET_ENCODING + b"\x01")
+            self.kanji_encoding = encoding
+        elif encoding == "shift_jis_2004":
+            self._raw(KANJI_SET_ENCODING + b"\x02")
+            self.kanji_encoding = encoding
+        else:
+            raise ValueError("Invalid encoding")
+
+    def set_kanji_spacing(
+        self,
+        left_spacing: int,
+        right_spacing: int,
+    ) -> None:
+        """Set the Kanji spacing.
+
+        Spacing is either 0-255 or 0-32 according to the printer model.
+
+        :param left_spacing: The left spacing.
+        :param right_spacing: The right spacing.
+        """
+        self._raw(KANJI_SET_SPACING + left_spacing.to_bytes() + right_spacing.to_bytes())
+
+    def set_kanji_quadruple_size(
+        self,
+        enable: bool,
+    ) -> None:
+        """Set the Kanji quadruple size.
+
+        :param enable: Enable quadruple size.
+        """
+        self._raw(KANJI_SET_QUADRUPLE_SIZE + int(enable).to_bytes())
+
+    def set_kanji_font(
+        self,
+        font: Literal[0, 1, 2],
+    ) -> None:
+        """Set the Kanji font.
+
+        :param font: The Kanji font.
+            0 font A
+            1 font B
+            2 font C
+            Some fonts may not be available on all printers.
+        """
+        self._raw(KANJI_SET_CHAR_STYLE + b"\x02\x00\x30" + font.to_bytes())
 
 
 class EscposIO:

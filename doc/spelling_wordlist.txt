@@ -188,3 +188,12 @@ programmatically
 resetted
 th
 whitespaces
+cx
+Encodings
+idProduct
+idVendor
+Micronics
+Oyami
+Srk
+shortlog
+uv
