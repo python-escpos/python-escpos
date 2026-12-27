@@ -1790,9 +1790,7 @@ class Escpos(metaclass=ABCMeta):
             else:
                 # unknown encoding
                 pretty_sequence = " ".join([hex(b) for b in current_chunk])
-                raise ValueError(
-                    "Unimplemented ISO-2022-JP escape sequence: " + pretty_sequence
-                )
+                raise ValueError("Unimplemented ISO-2022-JP escape sequence: " + pretty_sequence)
 
     def set_kanji_decoration(
         self,
@@ -1917,9 +1915,7 @@ class Escpos(metaclass=ABCMeta):
         :param left_spacing: The left spacing.
         :param right_spacing: The right spacing.
         """
-        self._raw(
-            KANJI_SET_SPACING + left_spacing.to_bytes() + right_spacing.to_bytes()
-        )
+        self._raw(KANJI_SET_SPACING + left_spacing.to_bytes() + right_spacing.to_bytes())
 
     def set_kanji_quadruple_size(
         self,
