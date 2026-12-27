@@ -9,7 +9,7 @@ This module contains the image format handler :py:class:`EscposImage`.
 """
 
 import math
-from typing import Iterator, Union
+from collections.abc import Iterator
 
 from PIL import Image, ImageOps
 
@@ -22,7 +22,7 @@ class EscposImage:
     PIL, rather than spend CPU cycles looping over pixels.
     """
 
-    def __init__(self, img_source: Union[Image.Image, str]) -> None:
+    def __init__(self, img_source: Image.Image | str) -> None:
         """Load in an image.
 
         :param img_source: PIL.Image, or filename to load one from.

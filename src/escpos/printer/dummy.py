@@ -7,8 +7,6 @@
 :license: MIT
 """
 
-from typing import List
-
 from ..escpos import Escpos
 
 
@@ -46,7 +44,7 @@ class Dummy(Escpos):
     def __init__(self, *args, **kwargs) -> None:
         """Init with empty output list."""
         Escpos.__init__(self, *args, **kwargs)
-        self._output_list: List[bytes] = []
+        self._output_list: list[bytes] = []
 
     def _raw(self, msg: bytes) -> None:
         """Print any command sent in raw format.

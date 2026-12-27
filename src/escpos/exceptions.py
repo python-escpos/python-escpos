@@ -1,4 +1,3 @@
-#  -*- coding: utf-8 -*-
 """ESC/POS Exceptions classes.
 
 Result/Exit codes:
@@ -27,8 +26,6 @@ Result/Exit codes:
 :license: MIT
 """
 
-from typing import Optional
-
 
 class Error(Exception):
     """Base class for ESC/POS errors.
@@ -40,7 +37,7 @@ class Error(Exception):
 
     """
 
-    def __init__(self, msg: str, status: Optional[int] = None) -> None:
+    def __init__(self, msg: str, status: int | None = None) -> None:
         """Initialize Error object."""
         Exception.__init__(self)
         self.msg = msg

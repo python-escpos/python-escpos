@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """Magic Encode.
 
 This module tries to convert an UTF-8 string to an encoded string for the printer.
@@ -13,7 +12,6 @@ The code is based on the encoding-code in py-xml-escpos by @fvdsn.
 """
 
 import re
-from builtins import bytes
 
 from .codepages import CodePages
 from .constants import CODEPAGE_CHANGE
@@ -53,10 +51,8 @@ class Encoder:
         encoding = CodePages.get_encoding_name(encoding)
         if encoding not in self.codepages:
             raise ValueError(
-                (
-                    f'Encoding "{encoding}" cannot be used for the current profile. '
-                    f"Valid encodings are: {','.join(self.codepages.keys())}"
-                )
+                f'Encoding "{encoding}" cannot be used for the current profile. '
+                f"Valid encodings are: {','.join(self.codepages.keys())}"
             )
         return encoding
 

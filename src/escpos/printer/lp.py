@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the LP printer driver.
 
 :author: python-escpos developers
@@ -12,7 +11,7 @@ import functools
 import logging
 import subprocess
 import sys
-from typing import Literal, Optional, Union
+from typing import Literal
 
 from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
 from ..escpos import Escpos
@@ -77,7 +76,7 @@ class LP(Escpos):
         self.auto_flush = kwargs.get("auto_flush", False)
         self._flushed = False
 
-        self._device: Union[Literal[False], Literal[None], subprocess.Popen] = False
+        self._device: Literal[False] | Literal[None] | subprocess.Popen = False
 
     @property
     def printers(self) -> dict:
@@ -136,7 +135,7 @@ class LP(Escpos):
             self.printer_name = self.printer_name or self._get_system_default_printer()
             assert self.printer_name in self.printers, "Incorrect printer name"
             # Open device
-            self.device: Optional[subprocess.Popen] = subprocess.Popen(
+            self.device: subprocess.Popen | None = subprocess.Popen(
                 ["lp", "-d", self.printer_name, "-t", self.job_name, "-o", "raw"],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,

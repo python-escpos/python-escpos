@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the USB printer driver.
 
 :author: python-escpos developers
@@ -10,7 +9,7 @@
 
 import functools
 import logging
-from typing import Dict, Literal, Optional, Type, Union
+from typing import Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError, USBNotFoundError
@@ -75,10 +74,10 @@ class Usb(Escpos):
 
     def __init__(
         self,
-        idVendor: Optional[int] = None,
-        idProduct: Optional[int] = None,
-        usb_args: Dict[str, Union[str, int]] = {},
-        timeout: Union[int, float] = 0,
+        idVendor: int | None = None,
+        idProduct: int | None = None,
+        usb_args: dict[str, str | int] = {},
+        timeout: int | float = 0,
         in_ep: int = 0x82,
         out_ep: int = 0x01,
         *args,
@@ -104,7 +103,7 @@ class Usb(Escpos):
         if idProduct:
             self.usb_args["idProduct"] = idProduct
 
-        self._device: Union[Literal[False], Literal[None], Type[usb.core.Device]] = False
+        self._device: Literal[False] | Literal[None] | type[usb.core.Device] = False
 
     @dependency_usb
     def open(self, raise_not_found: bool = True) -> None:
@@ -123,7 +122,7 @@ class Usb(Escpos):
 
         # Open device
         try:
-            self.device: Optional[Type[usb.core.Device]] = usb.core.find(**self.usb_args)
+            self.device: type[usb.core.Device] | None = usb.core.find(**self.usb_args)
             assert self.device, USBNotFoundError(
                 f"Device {tuple(self.usb_args.values())} not found" + " or cable not plugged in."
             )
@@ -148,7 +147,7 @@ class Usb(Escpos):
         This helps enable this library to work on Windows.
         """
         if self.device and self.device.backend.__module__.endswith("libusb1"):
-            check_driver: Optional[bool] = None
+            check_driver: bool | None = None
 
             try:
                 check_driver = self.device.is_kernel_driver_active(0)

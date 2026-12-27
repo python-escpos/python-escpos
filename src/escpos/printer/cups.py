@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the CupsPrinter printer driver.
 
 :author: python-escpos developers
@@ -11,7 +10,7 @@
 import functools
 import logging
 import tempfile
-from typing import Literal, Optional, Type, Union
+from typing import Literal
 
 from ..constants import RT_MASK_OFFLINE, RT_MASK_ONLINE
 from ..escpos import Escpos
@@ -107,7 +106,7 @@ class CupsPrinter(Escpos):
         self.job_name = ""
         self.pending_job = False
 
-        self._device: Union[Literal[False], Literal[None], Type[cups.Connection]] = False
+        self._device: Literal[False] | Literal[None] | type[cups.Connection] = False
 
     @property
     def printers(self) -> dict:
@@ -143,7 +142,7 @@ class CupsPrinter(Escpos):
 
         try:
             # Open device
-            self.device: Optional[Type[cups.Connection]] = cups.Connection()
+            self.device: type[cups.Connection] | None = cups.Connection()
             if self.device:
                 # Name validation, set default if no given name
                 self.printer_name = self.printer_name or self.device.getDefault()
