@@ -1,130 +1,165 @@
-#!/usr/bin/python
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["python-escpos"]
+# [tool.uv.sources]
+# python-escpos = { path = "../", editable = true }
+# ///
 """Weather forecast example.
 
 Adapted script from Adafruit
 Weather forecast for Raspberry Pi w/Adafruit Mini Thermal Printer.
-Retrieves data from DarkSky.net's API, prints current conditions and
-forecasts for next two days.
+Retrieves data from the Open-Meteo API (https://open-meteo.com/), prints
+current conditions and forecasts for the next two days.
+Open-Meteo is free for non-commercial use and needs no API key.
 Weather example using nice bitmaps.
 Written by Adafruit Industries.  MIT license.
 Adapted and enhanced for escpos library by MrWunderbar666
 
-Icons taken from https://adamwhitcroft.com/climacons/
-Check out his github: https://github.com/AdamWhitcroft/climacons
+Icons are Climacons by Adam Whitcroft. The original website and repository
+are no longer online; an archived copy of the website is available at
+https://web.archive.org/web/2020/https://adamwhitcroft.com/climacons/
 """
 
 import calendar
 import json
-import os
 import time
-from datetime import datetime
+from datetime import date
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from escpos.escpos import Escpos
 from escpos.printer import Usb
 
-"""Set up the main pathing."""
-this_dir, this_filename = os.path.split(__file__)
-GRAPHICS_PATH = os.path.join(this_dir, "graphics/climacons/")
+GRAPHICS_PATH = Path(__file__).resolve().parent / "graphics" / "climacons"
+"""Path to the graphics directory"""
+DEG = " C"
+"""Degree symbol on thermal printer, need to find a
+better way to use a proper degree symbol"""
+LAT = "22.345490"
+"""Latitude of the location"""
+LONG = "114.189945"
+"""Longitude of the location"""
+TEMPERATURE_UNIT = "celsius"
+"""Temperature unit; change to "fahrenheit" (and DEG to " F") for Fahrenheit.
+Technically you can use any other weather service, of course :)"""
 
-# Adapt to your needs
-printer = Usb(0x0416, 0x5011, profile="POS-5890")
+WMO_CODES: dict[int, tuple[str, str]] = {
+    0: ("Clear sky", "clear"),
+    1: ("Mainly clear", "partly-cloudy"),
+    2: ("Partly cloudy", "partly-cloudy"),
+    3: ("Overcast", "cloudy"),
+    45: ("Fog", "fog"),
+    48: ("Depositing rime fog", "fog"),
+    51: ("Light drizzle", "rain"),
+    53: ("Moderate drizzle", "rain"),
+    55: ("Dense drizzle", "rain"),
+    56: ("Light freezing drizzle", "sleet"),
+    57: ("Dense freezing drizzle", "sleet"),
+    61: ("Slight rain", "rain"),
+    63: ("Moderate rain", "rain"),
+    65: ("Heavy rain", "rain"),
+    66: ("Light freezing rain", "sleet"),
+    67: ("Heavy freezing rain", "sleet"),
+    71: ("Slight snow fall", "snow"),
+    73: ("Moderate snow fall", "snow"),
+    75: ("Heavy snow fall", "snow"),
+    77: ("Snow grains", "snow"),
+    80: ("Slight rain showers", "rain"),
+    81: ("Moderate rain showers", "rain"),
+    82: ("Violent rain showers", "rain"),
+    85: ("Slight snow showers", "snow"),
+    86: ("Heavy snow showers", "snow"),
+    95: ("Thunderstorm", "rain"),
+    96: ("Thunderstorm with slight hail", "rain"),
+    99: ("Thunderstorm with heavy hail", "rain"),
+}
+"""WMO weather interpretation codes used by Open-Meteo,
+mapped to a description and the name of a Climacons icon."""
 
-# You can get your API Key on www.darksky.net and register a dev account.
-# Technically you can use any other weather service, of course :)
-API_KEY = "YOUR API KEY"
 
-LAT = "22.345490"  # Your Location
-LONG = "114.189945"  # Your Location
-
-
-def forecast_icon(idx):
-    """Get right icon for forecast."""
-    icon = data["daily"]["data"][idx]["icon"]
-    image = GRAPHICS_PATH + icon + ".png"
-    return image
+def describe(code: int, is_day: bool = True) -> tuple[str, Path]:
+    """Return the description and icon path for a WMO weather code."""
+    summary, icon = WMO_CODES.get(code, ("Unknown", "cloudy"))
+    if icon in ("clear", "partly-cloudy"):
+        icon += "-day" if is_day else "-night"
+    return summary, GRAPHICS_PATH / f"{icon}.png"
 
 
-def forecast(idx):
+def forecast(idx: int, data: dict[str, Any], printer: Escpos) -> None:
     """Dump one forecast line to the printer."""
-    date = datetime.fromtimestamp(int(data["daily"]["data"][idx]["time"]))
-    day = calendar.day_name[date.weekday()]
-    lo = data["daily"]["data"][idx]["temperatureMin"]
-    hi = data["daily"]["data"][idx]["temperatureMax"]
-    cond = data["daily"]["data"][idx]["summary"]
-    print(date)
-    print(day)
-    print(lo)
-    print(hi)
-    print(cond)
-    time.sleep(1)
+    daily = data["daily"]
+    day = calendar.day_name[date.fromisoformat(daily["time"][idx]).weekday()]
+    lo = daily["temperature_2m_min"][idx]
+    hi = daily["temperature_2m_max"][idx]
+    cond, image = describe(daily["weather_code"][idx])
+    print(day, lo, hi, cond)
     printer.set(font="a", height=2, align="left", bold=False, double_height=False)
     printer.text(day + " \n ")
     time.sleep(5)  # Sleep to prevent printer buffer overflow
     printer.text("\n")
-    printer.image(forecast_icon(idx))
-    printer.text("low " + str(lo))
-    printer.text(deg)
-    printer.text("\n")
-    printer.text(" high " + str(hi))
-    printer.text(deg)
-    printer.text("\n")
-    # take care of pesky Unicode dash
-    printer.text(cond.replace("\u2013", "-").encode("utf-8"))
+    printer.image(str(image))
+    printer.text(f"low {lo}{DEG}\n")
+    printer.text(f" high {hi}{DEG}\n")
+    printer.text(cond)
     printer.text("\n \n")
 
 
-def icon():
-    """Get icon."""
-    icon = data["currently"]["icon"]
-    image = GRAPHICS_PATH + icon + ".png"
-    return image
+def fetch_forecast() -> dict[str, Any]:
+    """Fetch the current conditions and a three day forecast from Open-Meteo."""
+    params = {
+        "latitude": LAT,
+        "longitude": LONG,
+        "current": "temperature_2m,weather_code,is_day",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+        "temperature_unit": TEMPERATURE_UNIT,
+        "timezone": "auto",
+        "forecast_days": 3,
+    }
+    url = "https://api.open-meteo.com/v1/forecast?" + urlencode(params)
+    with urlopen(url) as response:
+        return json.loads(response.read())
 
 
-deg = " C"  # Degree symbol on thermal printer, need to find a better way to use a proper degree symbol
+def print_weather(data: dict[str, Any], printer: Escpos) -> None:
+    """Print the current conditions and the forecast."""
+    printer.print_and_feed(n=1)
+    printer.control("LF")
+    printer.set(font="a", height=2, align="center", bold=True, double_height=True)
+    printer.text("Weather Forecast")
+    printer.text("\n")
+    printer.set(align="center")
 
-# if you want Fahrenheit change units= to 'us'
-url = (
-    "https://api.darksky.net/forecast/"
-    + API_KEY
-    + "/"
-    + LAT
-    + ","
-    + LONG
-    + "?exclude=[alerts,minutely,hourly,flags]&units=si"
-)  # change last bit to 'us' for Fahrenheit
-response = urlopen(url)
-data = json.loads(response.read())
+    # Print current conditions
+    printer.set(font="a", height=2, align="center", bold=True, double_height=False)
+    printer.text("Current conditions: \n")
+    current = data["current"]
+    cond, image = describe(current["weather_code"], bool(current["is_day"]))
+    printer.image(str(image))
+    printer.text("\n")
 
-printer.print_and_feed(n=1)
-printer.control("LF")
-printer.set(font="a", height=2, align="center", bold=True, double_height=True)
-printer.text("Weather Forecast")
-printer.text("\n")
-printer.set(align="center")
+    printer.set(font="a", height=2, align="left", bold=False, double_height=False)
+    printer.text(f"{current['temperature_2m']}{DEG} \n")
+    printer.text("Sky: " + cond)
+    printer.text("\n")
+    printer.text("\n")
+
+    # Print forecast for the next two days
+    printer.set(font="a", height=2, align="center", bold=True, double_height=False)
+    printer.text("Forecast: \n")
+    forecast(1, data, printer)
+    forecast(2, data, printer)
+    printer.cut()
+    printer.control("LF")
 
 
-# Print current conditions
-printer.set(font="a", height=2, align="center", bold=True, double_height=False)
-printer.text("Current conditions: \n")
-printer.image(icon())
-printer.text("\n")
+def main() -> None:
+    """Run the example."""
+    # Adapt to your needs
+    printer = Usb(0x0416, 0x5011, profile="POS-5890")
+    print_weather(fetch_forecast(), printer)
 
-printer.set(font="a", height=2, align="left", bold=False, double_height=False)
-temp = data["currently"]["temperature"]
-cond = data["currently"]["summary"]
-printer.text(temp)
-printer.text(" ")
-printer.text(deg)
-printer.text(" ")
-printer.text("\n")
-printer.text("Sky: " + cond)
-printer.text("\n")
-printer.text("\n")
 
-# Print forecast
-printer.set(font="a", height=2, align="center", bold=True, double_height=False)
-printer.text("Forecast: \n")
-forecast(0)
-forecast(1)
-printer.cut()
-printer.control("LF")
+if __name__ == "__main__":
+    main()

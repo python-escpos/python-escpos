@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the File printer driver.
 
 :author: python-escpos developers
@@ -11,7 +10,7 @@
 import logging
 import os
 import time
-from typing import IO, Literal, Optional, Union
+from typing import IO, Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -55,8 +54,8 @@ class File(Escpos):
         self.devfile = devfile
         self.auto_flush = auto_flush
 
-        self._device: Union[Literal[False], Literal[None], IO[bytes]] = False
-        self._fd: Optional[int] = None
+        self._device: Literal[False] | Literal[None] | IO[bytes] = False
+        self._fd: int | None = None
 
     def open(self, raise_not_found: bool = True) -> None:
         """Open system file.
@@ -74,14 +73,12 @@ class File(Escpos):
         try:
             # Open device
             self._fd = os.open(self.devfile, os.O_RDWR)
-            self.device: Optional[IO[bytes]] = os.fdopen(self._fd, "wb")
+            self.device: IO[bytes] | None = os.fdopen(self._fd, "wb")
         except OSError as e:
             # Raise exception or log error and cancel
             self.device = None
             if raise_not_found:
-                raise DeviceNotFoundError(
-                    f"Could not open the specified file {self.devfile}:\n{e}"
-                )
+                raise DeviceNotFoundError(f"Could not open the specified file {self.devfile}:\n{e}")
             else:
                 logging.error("File printer %s not found", self.devfile)
                 return
@@ -102,14 +99,16 @@ class File(Escpos):
         if self.auto_flush:
             self.flush()
 
+    def _check_persistent_print_quality_support(self) -> None:
+        """Reject queries because this backend only reads from the end of the file."""
+        raise NotImplementedError("Persistent print quality requires complete raw replies, unavailable through File")
+
     def _read(self) -> bytes:
         """Read a data buffer and return it to the caller."""
         assert self.device and not self.device.closed
         assert self._fd is not None
         if not self.auto_flush:
-            logging.warning(
-                "Param 'auto_flush' is disabled. Forcing a flush before attempting to read the data"
-            )
+            logging.warning("Param 'auto_flush' is disabled. Forcing a flush before attempting to read the data")
             self.flush()
         time.sleep(0.2)  # Give some time to respond
         os.lseek(self._fd, -1, os.SEEK_END)  # Rewind 1 byte

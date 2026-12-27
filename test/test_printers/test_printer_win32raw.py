@@ -175,3 +175,15 @@ def test_raw(win32rawprinter, mocker):
     win32rawprinter._raw(b"Test error")
 
     mocked_writer.assert_called_once_with(PyPrinterHANDLE, b"Test error")
+
+
+def test_printer_id_not_supported(win32rawprinter, mocker) -> None:
+    """
+    GIVEN a win32raw printer object
+    WHEN the printer ID is queried
+    THEN raise NotImplementedError before sending anything
+    """
+    raw = mocker.patch.object(win32rawprinter, "_raw")
+    with pytest.raises(NotImplementedError):
+        win32rawprinter.printer_id("model_id")
+    raw.assert_not_called()

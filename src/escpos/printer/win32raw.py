@@ -1,5 +1,4 @@
 #!/usr/bin/python
-#  -*- coding: utf-8 -*-
 """This module contains the implementation of the Win32Raw printer driver.
 
 :author: python-escpos developers
@@ -10,7 +9,7 @@
 
 import functools
 import logging
-from typing import Any, Literal, Optional, Union
+from typing import Any, Literal
 
 from ..escpos import Escpos
 from ..exceptions import DeviceNotFoundError
@@ -66,6 +65,9 @@ class Win32Raw(Escpos):
 
     """
 
+    # The Windows spooler cannot read from the printer.
+    _printer_id_supported = False
+
     @staticmethod
     def is_usable() -> bool:
         """Indicate whether this printer class is usable.
@@ -82,23 +84,15 @@ class Win32Raw(Escpos):
         self.printer_name = printer_name
         self.job_name = ""
 
-        self._device: Union[
-            Literal[False],
-            Literal[None],
-            "PyPrinterHANDLE",
-        ] = False
+        self._device: Literal[False] | Literal[None] | PyPrinterHANDLE = False
 
     @property
     def printers(self) -> dict:
         """Available Windows printers."""
-        return {
-            printer["pPrinterName"]: printer
-            for printer in win32print.EnumPrinters(win32print.PRINTER_ENUM_NAME, "", 4)
-        }
+        flags = win32print.PRINTER_ENUM_NAME | win32print.PRINTER_ENUM_CONNECTIONS
+        return {printer["pPrinterName"]: printer for printer in win32print.EnumPrinters(flags, None, 4)}
 
-    def open(
-        self, job_name: str = "python-escpos", raise_not_found: bool = True
-    ) -> None:
+    def open(self, job_name: str = "python-escpos", raise_not_found: bool = True) -> None:
         """Open connection to default printer.
 
         By default raise an exception if device is not found.
@@ -117,21 +111,16 @@ class Win32Raw(Escpos):
             self.printer_name = self.printer_name or win32print.GetDefaultPrinter()
             assert self.printer_name in self.printers, "Incorrect printer name"
             # Open device
-            self.device: Optional["PyPrinterHANDLE"] = win32print.OpenPrinter(
-                self.printer_name
-            )
+            self.device: PyPrinterHANDLE | None = win32print.OpenPrinter(self.printer_name)
             if self.device:
-                self.current_job = win32print.StartDocPrinter(
-                    self.device, 1, (job_name, "", "RAW")
-                )
+                self.current_job = win32print.StartDocPrinter(self.device, 1, (job_name, "", "RAW"))
                 win32print.StartPagePrinter(self.device)
         except (AssertionError, pywintypes.error) as e:
             # Raise exception or log error and cancel
             self.device = None
             if raise_not_found:
                 raise DeviceNotFoundError(
-                    f"Unable to start a print job for the printer {self.printer_name}:"
-                    + f"\n{e}"
+                    f"Unable to start a print job for the printer {self.printer_name}:" + f"\n{e}"
                 )
             else:
                 logging.error("Win32Raw printing %s not available", self.printer_name)

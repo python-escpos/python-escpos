@@ -7,11 +7,11 @@ import platform
 import re
 import time
 from contextlib import ExitStack
+from importlib import resources
 from os import environ, path
 from tempfile import mkdtemp
-from typing import Any, Dict, Optional, Type
+from typing import Any
 
-import importlib_resources
 import yaml
 
 if environ.get("ESCPOS_CAPABILITIES_DEBUG", 0):
@@ -20,13 +20,13 @@ if environ.get("ESCPOS_CAPABILITIES_DEBUG", 0):
 logger = logging.getLogger(__name__)
 pickle_dir = environ.get("ESCPOS_CAPABILITIES_PICKLE_DIR", mkdtemp())
 pickle_path = path.join(pickle_dir, f"{platform.python_version()}.capabilities.pickle")
-# get a temporary file from importlib_resources if no file is specified in env
+# get a temporary file from importlib.resources if no file is specified in env
 file_manager = ExitStack()
 atexit.register(file_manager.close)
-ref = importlib_resources.files(__name__) / "capabilities.json"
+ref = resources.files(__package__) / "capabilities.json"
 capabilities_path = environ.get(
     "ESCPOS_CAPABILITIES_FILE",
-    file_manager.enter_context(importlib_resources.as_file(ref)),
+    file_manager.enter_context(resources.as_file(ref)),
 )
 
 # Load external printer database
@@ -51,12 +51,18 @@ if full_load:
         CAPABILITIES = yaml.safe_load(cp)
         if not CAPABILITIES:
             # yaml could not be loaded
-            print(
+            logger.error(
                 f"Capabilities yaml from {capabilities_path} could not be loaded.\n"
                 "This python package seems to be broken. If it has been installed "
                 "from official sources, please report an issue on GitHub.\n"
                 "Currently loaded capabilities:\n"
-                f"{CAPABILITIES}"
+                "Capabilities yaml from %s could not be loaded.\n"
+                "This python package seems to be broken. If it has been installed "
+                "from official sources, please report an issue on GitHub.\n"
+                "Currently loaded capabilities:\n"
+                "%s",
+                capabilities_path,
+                CAPABILITIES,
             )
             CAPABILITIES = {
                 "profiles": {
@@ -74,10 +80,9 @@ if full_load:
                     }
                 },
             }
-            print(
-                "Created a minimal backup profile, "
-                "many functionalities of the library will not work:\n"
-                f"{CAPABILITIES}"
+            logger.error(
+                "Created a minimal backup profile, many functionalities of the library will not work:\n%s",
+                CAPABILITIES,
             )
         pickle.dump(CAPABILITIES, pp, protocol=2)
 
@@ -100,7 +105,7 @@ class BaseProfile:
     features, colors and more.
     """
 
-    profile_data: Dict[str, Any] = {}
+    profile_data: dict[str, Any] = {}
 
     def __getattr__(self, name):
         """Get a data element from the profile."""
@@ -112,7 +117,7 @@ class BaseProfile:
         Makes sure that the requested `font` is valid.
         """
         font = {"a": 0, "b": 1}.get(font, font)
-        if not str(font) in self.fonts:
+        if str(font) not in self.fonts:
             raise NotSupported(f'"{font}" is not a valid font in the current profile')
         return font
 
@@ -127,12 +132,12 @@ class BaseProfile:
         """Return true/false for the given feature."""
         return self.features.get(feature)
 
-    def get_code_pages(self) -> Dict[str, int]:
+    def get_code_pages(self) -> dict[str, int]:
         """Return the support code pages as a ``{name: index}`` dict."""
         return {v: k for k, v in self.codePages.items()}
 
 
-def get_profile(name: Optional[str] = None, **kwargs):
+def get_profile(name: str | None = None, **kwargs):
     """Get a profile by name.
 
     If no name is given, return the default profile.
@@ -144,17 +149,17 @@ def get_profile(name: Optional[str] = None, **kwargs):
     return clazz(**kwargs)
 
 
-CLASS_CACHE: Dict[str, Type[BaseProfile]] = {}
+CLASS_CACHE: dict[str, type[BaseProfile]] = {}
 
 
-def get_profile_class(name: str) -> Type[BaseProfile]:
+def get_profile_class(name: str) -> type[BaseProfile]:
     """Load a profile class.
 
     For the given profile name, load the data from the external
     database, then generate dynamically a class.
     """
     if name not in CLASS_CACHE:
-        profiles: Dict[str, Any] = CAPABILITIES["profiles"]
+        profiles: dict[str, Any] = CAPABILITIES["profiles"]
         profile_data = profiles[name]
         profile_name = clean(name)
         class_name = f"{profile_name[0].upper()}{profile_name[1:]}Profile"
@@ -183,9 +188,9 @@ class Profile(ProfileBaseClass):
     For users, who want to provide their own profile.
     """
 
-    def __init__(self, columns: Optional[int] = None, features=None) -> None:
+    def __init__(self, columns: int | None = None, features=None) -> None:
         """Initialize profile."""
-        super(Profile, self).__init__()
+        super().__init__()
 
         self.columns = columns
         self.features = features or {}
@@ -195,4 +200,4 @@ class Profile(ProfileBaseClass):
         if self.columns is not None:
             return self.columns
 
-        return super(Profile, self).get_columns(font)
+        return super().get_columns(font)

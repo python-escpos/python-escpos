@@ -77,3 +77,25 @@ def test_software_columns_valid_args(driver, text_list, widths, align) -> None:
     """
     driver.software_columns(text_list=text_list, widths=widths, align=align)
     driver.close()
+
+
+@pytest.mark.parametrize(
+    "total_width, n_cols, row",
+    [
+        (32, 3, "         x         x         x"),
+        (48, 5, "        x        x        x        x        x"),
+        (42, 4, "         x         x         x         x"),
+        (30, 3, "         x         x         x"),
+    ],
+)
+def test_software_columns_total_width(driver, total_width, n_cols, row) -> None:
+    """
+    GIVEN a dummy printer object
+    WHEN a single total width is passed, that may not be a multiple of the number of columns
+    THEN check the columns have the same size and the row is not wider than the total width
+    """
+    driver.magic.force_encoding("CP437")
+    driver.clear()
+    driver.software_columns(text_list=["x"] * n_cols, widths=total_width, align="right")
+    assert driver.output.decode() == f"{row}\n"
+    assert len(row) <= total_width
