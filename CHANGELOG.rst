@@ -33,6 +33,8 @@ changes
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
 - add ``set_print_speed()``
+- add Kanji commands: ``kanji_text()`` prints Japanese text with the ``iso2022_jp``
+  or ``shift_jis`` encoding, plus Kanji print modes, spacing, fonts and user defined characters
 - add ``printer_id()`` to query the printer ID with the ``GS I`` command
 - add ``get_persistent_print_quality()`` and ``set_persistent_print_quality()``
   to read and store the print density and speed of Epson printers
