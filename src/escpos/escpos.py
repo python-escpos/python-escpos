@@ -1952,7 +1952,7 @@ class EscposIO:
     .. code-block:: Python
 
         with EscposIO(printer.Serial('/dev/ttyUSB0')) as p:
-            p.set(font='a', height=2, align='center', text_type='bold')
+            p.set(font='a', height=2, align='center', bold=True)
             p.printer.set(align='left')
             p.printer.image('logo.gif')
             p.writelines('Big line\\n', font='b')
