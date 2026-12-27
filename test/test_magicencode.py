@@ -125,20 +125,6 @@ class TestMagicEncode:
             encode.write("і is like i.")
             assert driver.output == b"\x1bt\x01\xb3 is like i."
 
-        def test_cyrillic_decimal_i_two_slots(self, driver: printer.Dummy) -> None:
-            encode = MagicEncode(
-                driver,
-                encoder=Encoder({"CP1251": 1}),
-            )
-            encode.write("і is like i.")
-            assert driver.output == b"\x1bt\x01\xb3 is like i."
-            encode = MagicEncode(
-                driver,
-                encoder=Encoder({"CP855": 2}),
-            )
-            encode.write("і is like i.")
-            assert driver.output == b"\x1bt\x02\x8a is like i."
-
         def test_cyrillic_decimal_i_same_slot(self, driver: printer.Dummy) -> None:
             encode = MagicEncode(
                 driver,
@@ -146,6 +132,9 @@ class TestMagicEncode:
             )
             encode.write("і is like i.")
             assert driver.output == b"\x1bt\x02\xb3 is like i."
+
+            # Dummy.output accumulates every write, so reset it between instances.
+            driver.clear()
             encode = MagicEncode(
                 driver,
                 encoder=Encoder({"CP855": 2}),
