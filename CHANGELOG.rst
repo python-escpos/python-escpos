@@ -28,6 +28,8 @@ changes
 - drop the runtime dependencies on ``six``, ``setuptools`` and the
   ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
+- ship a ``py.typed`` marker and the ``Typing :: Typed`` classifier,
+  so type checkers use the package's type hints
 - mark the package as stable: the ``Development Status`` classifier is now
   ``5 - Production/Stable`` instead of ``4 - Beta``
 - add software columns: ``software_columns()`` prints text in columns,
