@@ -10,6 +10,7 @@
 import functools
 import logging
 import os
+import sys
 from typing import Literal
 
 from ..escpos import Escpos
@@ -145,9 +146,8 @@ class Usb(Escpos):
         pyusb has three backends: libusb0, libusb1 and openusb but
         only libusb1 backend implements the methods is_kernel_driver_active()
         and detach_kernel_driver().
-        This helps enable this library to work on Windows.
         """
-        if self.device and self.device.backend.__module__.endswith("libusb1") and os.name == "win32":
+        if self.device and self.device.backend.__module__.endswith("libusb1") and os.name == "posix":
             check_driver: bool | None = None
 
             try:
@@ -170,6 +170,10 @@ class Usb(Escpos):
             return
         try:
             self.device.set_configuration()
+            # On FreeBSD a full reset() returns an error, and set_configuration()
+            # already acts as a soft reset.
+            if not sys.platform.startswith("freebsd"):
+                self.device.reset()
         except usb.core.USBError as e:
             logging.error("Could not set configuration: %s", str(e))
 
