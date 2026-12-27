@@ -2,7 +2,7 @@
 
 Available Profiles
 ------------------
-:Last Reviewed: 2023-08-10
+:Last Reviewed: 2026-12-27
 
 The following list describes which printer profiles are
 available in this release.

@@ -1,7 +1,7 @@
 Raspberry Pi
 ============
 
-:Last Reviewed: 2023-08-10
+:Last Reviewed: 2026-12-27
 
 .. warning:: You should **never** directly connect an printer with RS232-interface
     (serial port) directly to a Raspberry PI or similar interface
