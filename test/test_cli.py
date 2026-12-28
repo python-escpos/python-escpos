@@ -102,17 +102,6 @@ class TestCLI:
             result.files_updated[DEVFILE_NAME].bytes == "\x1bt\x00" + test_text + "\n"
         )
 
-    def test_cli_text_invalid_args(self) -> None:
-        """Test a failure to send valid arguments"""
-        result = self.env.run(
-            *(self.default_args + ("text", "--invalid-param", "some data")),
-            expect_error=True,
-            expect_stderr=True,
-        )
-        assert result.returncode == 2
-        assert "error:" in result.stderr
-        assert not result.files_updated
-
     @pytest.mark.parametrize(
         "args, expected",
         [
@@ -137,13 +126,16 @@ class TestCLI:
             ("set", "--text_type", "B"),
             ("control", "--ctl", "HT", "--pos", "2"),
             ("fullimage", "--img", "logo.png"),
+            ("text", "--invalid-param", "some data")
         ],
     )
-    def test_cli_removed_options(self, args: tuple[str, ...]) -> None:
+    def test_cli_invalid_args(self, args: tuple[str, ...]) -> None:
         """Options without a counterpart in the library are not offered"""
         result = self.env.run(
             *(self.default_args + args),
             expect_error=True,
+            expect_stderr=True
         )
         assert result.returncode == 2
         assert "error:" in result.stderr
+        assert not result.files_updated
