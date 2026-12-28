@@ -97,6 +97,7 @@ codebase
 codecov
 codepages
 config
+ctl
 del
 dev
 dialout
