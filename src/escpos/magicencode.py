@@ -222,8 +222,8 @@ class MagicEncode:
         self.encoder = encoder or Encoder(driver.profile.get_code_pages())
 
         self.encoding = self.encoder.get_encoding_name(encoding) if encoding else None
-        # The fixed encoding to select again after reset_encoding().
-        self._fixed_encoding = None
+        # The encoding set with force_encoding(), to select again after reset_encoding().
+        self._forced_encoding = None
         self.defaultsymbol = defaultsymbol
         self.disabled = disabled
 
@@ -236,15 +236,17 @@ class MagicEncode:
         set of previously-used encodings so that the next write() call
         performs a fresh code page selection and re-emits CODEPAGE_CHANGE.
 
-        A fixed encoding, as set by force_encoding(), stays in place:
-        the next write() call selects it again.
+        An encoding set with force_encoding() is selected again by the next
+        write() call. An encoding passed to the constructor together with
+        disabled=True is the one the printer already uses by itself, so it
+        is kept and no CODEPAGE_CHANGE is sent for it.
 
         See https://github.com/python-escpos/python-escpos/pull/729
         """
-        if self.disabled and self.encoding:
-            self._fixed_encoding = self.encoding
-        self.encoding = None
         self.encoder.used_encodings.clear()
+        if self.disabled and not self._forced_encoding:
+            return
+        self.encoding = None
 
     def force_encoding(self, encoding):
         """Set a fixed encoding. The change is emitted right away.
@@ -254,14 +256,16 @@ class MagicEncode:
         """
         if not encoding:
             self.disabled = False
+            self._forced_encoding = None
         else:
             self.write_with_encoding(encoding, None)
             self.disabled = True
+            self._forced_encoding = encoding
 
     def write(self, text):
         """Write the text, automatically switching encodings."""
         if self.disabled:
-            self.write_with_encoding(self.encoding or self._fixed_encoding, text)
+            self.write_with_encoding(self._forced_encoding or self.encoding, text)
             return
 
         if re.findall(r"[\u4e00-\u9fa5]", text):
