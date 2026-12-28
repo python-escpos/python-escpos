@@ -20,6 +20,17 @@ from escpos.exceptions import Error
 from escpos.katakana import encode_katakana
 from escpos.magicencode import Encoder, MagicEncode
 
+# Everything that makes the printer go back to its default code page.
+RESETS = pytest.mark.parametrize(
+    "reset",
+    [
+        lambda driver: driver.set(font="b"),
+        lambda driver: driver.set_with_default(),
+        lambda driver: driver.hw("INIT"),
+    ],
+    ids=["set_font", "set_with_default", "hw_init"],
+)
+
 
 class TestEncoder:
     """
@@ -291,6 +302,69 @@ class TestMagicEncode:
             assert driver._font == "a"
             driver.hw("INIT")
             assert driver._font is None
+
+        @RESETS
+        def test_charcode_is_selected_again(
+            self, driver: printer.Dummy, reset: typing.Callable[[printer.Dummy], None]
+        ) -> None:
+            """A code page set with charcode() is still used after a reset."""
+            driver.charcode("CP858")
+            reset(driver)
+            driver.clear()
+
+            driver.text("5 €")
+            driver.text("ü")
+            # CODEPAGE_CHANGE to slot 19 (\x13) is sent once, before the text
+            assert driver.output == b"\x1bt\x135 \xd5\x81"
+
+        def test_last_charcode_is_selected_again(self, driver: printer.Dummy) -> None:
+            """With a reset after each charcode(), the last code page is used."""
+            driver.charcode("CP858")
+            driver.set(font="b")
+            driver.charcode("CP1252")
+            driver.set(font="a")
+            driver.clear()
+            driver.text("€")
+            # CODEPAGE_CHANGE to slot 16 (\x10), not to slot 19 of CP858
+            assert driver.output == b"\x1bt\x10\x80"
+
+        @RESETS
+        def test_disabled_never_selects_a_code_page(self, reset: typing.Callable[[printer.Dummy], None]) -> None:
+            """With disabled=True, the printer already uses the encoding on its own.
+
+            Its slots may differ from the profile, so a reset must not make
+            the library send CODEPAGE_CHANGE.
+            """
+            driver = printer.Dummy(magic_encode_args={"disabled": True, "encoding": "CP858"})
+            for _ in range(2):
+                reset(driver)
+                driver.clear()
+                driver.text("5 €")
+                assert driver.output == b"5 \xd5"
+
+        def test_charcode_with_disabled_is_selected_again(self) -> None:
+            """A code page set with charcode() replaces the one from the constructor."""
+            driver = printer.Dummy(magic_encode_args={"disabled": True, "encoding": "CP858"})
+            driver.charcode("CP1252")
+            driver.hw("INIT")
+            driver.clear()
+            driver.text("€")
+            assert driver.output == b"\x1bt\x10\x80"
+
+        def test_charcode_can_change_after_reset(self, driver: printer.Dummy) -> None:
+            """After a reset, charcode() can pick another code page or AUTO."""
+            driver.charcode("CP858")
+            driver.set(font="b")
+            driver.charcode("CP1252")
+            driver.clear()
+            driver.text("€")
+            assert driver.output == b"\x80"
+
+            driver.set(font="a")
+            driver.charcode("AUTO")
+            driver.clear()
+            driver.text("ü")
+            assert driver.output == b"\x1bt\x00\x81"
 
 
 jaconv: typing.Optional[types.ModuleType]

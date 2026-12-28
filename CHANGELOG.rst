@@ -60,7 +60,8 @@ changes
 - dither an image before splitting it into fragments, so the fragment
   boundaries no longer show as lines in shaded images
 - fall back to printing when the media width is ``None`` instead of crashing
-- reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``)
+- reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``),
+  and select a code page set with ``charcode()`` again before the next text
 - fix the USB connector on FreeBSD: skip the device reset that fails there,
   and only check the kernel driver on POSIX systems
 - fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
