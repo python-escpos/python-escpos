@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 
+import pytest
 from scripttest import TestFileEnvironment as TFE
 
 import escpos
@@ -111,3 +112,39 @@ class TestCLI:
         assert result.returncode == 2
         assert "error:" in result.stderr
         assert not result.files_updated
+
+    @pytest.mark.parametrize(
+        "args, expected",
+        [
+            (("cashdraw", "--pin", "2"), b"\x1bp\x0022"),
+            (("cashdraw", "--pin", "5"), b"\x1bp\x0122"),
+            (("raw", "--msg", "\x1b@"), b"\x1b@"),
+            (("set", "--font", "a"), b"\x1bM\x00"),
+            (("set", "--font", "B"), b"\x1bM\x01"),
+            (("demo", "--text"), b"\x1bt\x00Hello, World!\n\x1bd\x06\x1dV\x00"),
+        ],
+    )
+    def test_cli_sent_bytes(self, args: tuple[str, ...], expected: bytes) -> None:
+        """Check what these commands send to the printer"""
+        result = self.env.run(*(self.default_args + args))
+        assert not result.stderr
+        with open(DEVFILE, "rb") as printed:
+            assert printed.read() == expected
+
+    def test_cli_cashdraw_without_pin(self) -> None:
+        """The pin is a required argument"""
+        result = self.env.run(
+            *(self.default_args + ("cashdraw",)),
+            expect_error=True,
+        )
+        assert result.returncode == 2
+        assert "--pin" in result.stderr
+
+    @pytest.mark.parametrize(
+        "demo", [(), ("--qr",), ("--barcodes-a",), ("--barcodes-b",)]
+    )
+    def test_cli_demo(self, demo: tuple[str, ...]) -> None:
+        """Every demo can be printed"""
+        self.env.run(*(self.default_args + ("demo",) + demo))
+        with open(DEVFILE, "rb") as printed:
+            assert printed.read().endswith(b"\x1dV\x00")
