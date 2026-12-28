@@ -104,3 +104,73 @@ def test_close(usbprinter, caplog, mocker):
 
     assert "Closing" in caplog.text
     assert usbprinter._device is False
+
+
+def _mock_libusb1_device(mocker):
+    device = mocker.MagicMock()
+    device.backend.__module__ = "usb.backend.libusb1"
+    return device
+
+
+def test_check_driver_detaches_on_posix(usbprinter, mocker):
+    """
+    GIVEN a usb printer with a libusb1 device whose kernel driver is active
+    WHEN the driver is checked on a POSIX system
+    THEN check the kernel driver is detached
+    """
+    mocker.patch("escpos.printer.usb.os.name", "posix")
+    device = _mock_libusb1_device(mocker)
+    device.is_kernel_driver_active.return_value = True
+    usbprinter.device = device
+
+    usbprinter._check_driver()
+
+    device.detach_kernel_driver.assert_called_once_with(0)
+
+
+def test_check_driver_skipped_on_windows(usbprinter, mocker):
+    """
+    GIVEN a usb printer with a libusb1 device
+    WHEN the driver is checked on Windows
+    THEN check the kernel driver is neither queried nor detached
+    """
+    mocker.patch("escpos.printer.usb.os.name", "nt")
+    device = _mock_libusb1_device(mocker)
+    usbprinter.device = device
+
+    usbprinter._check_driver()
+
+    device.is_kernel_driver_active.assert_not_called()
+    device.detach_kernel_driver.assert_not_called()
+
+
+def test_configure_usb_resets_device(usbprinter, mocker):
+    """
+    GIVEN a usb printer with a device
+    WHEN it is configured on Linux
+    THEN check the configuration is set and the device is reset
+    """
+    mocker.patch("escpos.printer.usb.sys.platform", "linux")
+    device = mocker.MagicMock()
+    usbprinter.device = device
+
+    usbprinter._configure_usb()
+
+    device.set_configuration.assert_called_once_with()
+    device.reset.assert_called_once_with()
+
+
+def test_configure_usb_skips_reset_on_freebsd(usbprinter, mocker):
+    """
+    GIVEN a usb printer with a device
+    WHEN it is configured on FreeBSD
+    THEN check the configuration is set but the device is not reset
+    """
+    mocker.patch("escpos.printer.usb.sys.platform", "freebsd14")
+    device = mocker.MagicMock()
+    usbprinter.device = device
+
+    usbprinter._configure_usb()
+
+    device.set_configuration.assert_called_once_with()
+    device.reset.assert_not_called()

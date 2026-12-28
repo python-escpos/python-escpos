@@ -28,11 +28,15 @@ changes
 - drop the runtime dependencies on ``six``, ``setuptools`` and the
   ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
+- ship a ``py.typed`` marker and the ``Typing :: Typed`` classifier,
+  so type checkers use the package's type hints
 - mark the package as stable: the ``Development Status`` classifier is now
   ``5 - Production/Stable`` instead of ``4 - Beta``
 - add software columns: ``software_columns()`` prints text in columns,
   with left, center, right and justify alignment, also available in the CLI
 - add ``set_print_speed()``
+- add Kanji commands: ``kanji_text()`` prints Japanese text with the ``iso2022_jp``
+  or ``shift_jis`` encoding, plus Kanji print modes, spacing, fonts and user defined characters
 - add ``printer_id()`` to query the printer ID with the ``GS I`` command
 - add ``get_persistent_print_quality()`` and ``set_persistent_print_quality()``
   to read and store the print density and speed of Epson printers
@@ -58,6 +62,8 @@ changes
 - fall back to printing when the media width is ``None`` instead of crashing
 - reset ``MagicEncode`` after a font switch (``ESC M``) and a hardware initialization (``ESC @``),
   and select a code page set with ``charcode()`` again before the next text
+- fix the USB connector on FreeBSD: skip the device reset that fails there,
+  and only check the kernel driver on POSIX systems
 - fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
   from a configuration file
 - fix wrong font choices in the CLI

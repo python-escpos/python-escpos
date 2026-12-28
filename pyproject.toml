@@ -38,6 +38,7 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Office/Business :: Financial :: Point-Of-Sale",
     "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 requires-python = ">=3.11"
 dependencies = [
@@ -88,7 +89,7 @@ exclude = ["tests", "tests.*"]
 
 
 [tool.setuptools.package-data]
-escpos = ["capabilities.json"]
+escpos = ["capabilities.json", "py.typed"]
 
 
 [tool.setuptools_scm]
