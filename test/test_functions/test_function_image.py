@@ -294,6 +294,26 @@ def _raster_fragments(output: bytes) -> list[tuple[int, bytes]]:
     return fragments
 
 
+@pytest.mark.parametrize("impl", ["bitImageRaster", "graphics"])
+@pytest.mark.parametrize("fragment_height", [0, -1])
+def test_invalid_fragment_height(impl: str, fragment_height: int) -> None:
+    """Reject invalid fragment sizes before sending any image data."""
+    instance = printer.Dummy()
+    with pytest.raises(ValueError, match="fragment_height"):
+        instance.image(Image.new("RGB", (8, 2)), impl=impl, fragment_height=fragment_height)
+    assert instance.output == b""
+
+
+def test_column_ignores_zero_fragment_height() -> None:
+    """Column mode has its own line height and never uses the fragment size."""
+    image = Image.new("RGB", (8, 2))
+    reference = printer.Dummy()
+    reference.image(image, impl="bitImageColumn")
+    instance = printer.Dummy()
+    instance.image(image, impl="bitImageColumn", fragment_height=0)
+    assert instance.output == reference.output != b""
+
+
 @pytest.mark.parametrize(
     "height, expected",
     [(72, [72]), (73, [72, 1]), (200, [72, 72, 56])],
