@@ -92,9 +92,12 @@ class EscposImage:
     def split(self, fragment_height: int):
         """Split an image into multiple fragments after fragment_height pixels.
 
-        :param fragment_height: height of fragment
+        :param fragment_height: height of fragment in pixels
+        :raises ValueError: if fragment_height is less than one pixel
         :return: list of PIL objects
         """
+        if fragment_height < 1:
+            raise ValueError("fragment_height must be at least 1")
         passes = int(math.ceil(self.height / fragment_height))
         fragments = []
         for n in range(0, passes):
