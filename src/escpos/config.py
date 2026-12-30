@@ -9,7 +9,7 @@ import pathlib
 import platformdirs
 import yaml
 
-from . import exceptions, printer
+from . import escpos, exceptions, printer
 
 
 class Config:
@@ -106,7 +106,7 @@ class Config:
 
         self._set_config(config)
 
-    def printer(self):
+    def printer(self) -> escpos.Escpos:
         """Return a printer that was defined in the config.
 
         Throw an exception on error.
