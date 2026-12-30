@@ -95,7 +95,6 @@ changes
 - use ``uv`` for the development workflow
 - pass the arguments of ``tox`` on to ``pytest`` to select tests
 - request reviews automatically with a ``CODEOWNERS`` file
-- fix the constant for font B
 
 contributors
 ^^^^^^^^^^^^

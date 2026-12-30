@@ -1104,7 +1104,7 @@ class Escpos(metaclass=ABCMeta):
             parameters. Cannot be used with double_width or double_height.
         :param width: text width multiplier when custom_size is used, decimal range 1-8,  *default*: 1
         :param height: text height multiplier when custom_size is used, decimal range 1-8, *default*: 1
-        :param density: print density, value from 0-8. The value 9 leaves the density unchanged
+        :param density: print density, value from 0-8, if something else is supplied the density remains unchanged
         :param invert: True enables white on black printing, *default*: False
         :param smooth: True enables text smoothing. Effective on 4x4 size text and larger, *default*: False
         :param flip: True enables upside-down printing, *default*: False
