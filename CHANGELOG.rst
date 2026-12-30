@@ -28,6 +28,8 @@ changes
 - drop the runtime dependencies on ``six``, ``setuptools`` and the
   ``importlib_resources`` package (the standard library is used instead)
 - replace ``appdirs`` with ``platformdirs``
+- ship a ``py.typed`` marker and the ``Typing :: Typed`` classifier,
+  so type checkers use the package's type hints
 - mark the package as stable: the ``Development Status`` classifier is now
   ``5 - Production/Stable`` instead of ``4 - Beta``
 - add software columns: ``software_columns()`` prints text in columns,
@@ -64,6 +66,9 @@ changes
 - fix loading the ``cupsprinter``, ``lp`` and ``win32raw`` connectors
   from a configuration file
 - fix wrong font choices in the CLI
+- remove the CLI command ``fullimage`` and the options ``set --text_type``
+  and ``control --pos``, which always failed. Use ``image``,
+  ``set --bold``/``--underline`` and ``control --count``/``--tab_size``
 - fix missing spaces in the error messages of the connectors
 - route library diagnostics through ``logging`` instead of ``print``
 - only call ``logging.basicConfig()`` when ``ESCPOS_CAPABILITIES_DEBUG`` is set

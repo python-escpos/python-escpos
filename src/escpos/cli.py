@@ -305,42 +305,6 @@ ESCPOS_COMMANDS: list[dict[str, Any]] = [
     },
     {
         "parser": {
-            "name": "fullimage",
-            "help": "Print a fullimage",
-        },
-        "defaults": {
-            "func": "fullimage",
-        },
-        "arguments": [
-            {
-                "option_strings": ("--img",),
-                "help": "Path to img",
-                "required": True,
-            },
-            {
-                "option_strings": ("--max_height",),
-                "help": "Max height of image in px",
-                "type": int,
-            },
-            {
-                "option_strings": ("--width",),
-                "help": "Max width of image in px",
-                "type": int,
-            },
-            {
-                "option_strings": ("--histeq",),
-                "help": "Equalize the histogram",
-                "type": str_to_bool,
-            },
-            {
-                "option_strings": ("--bandsize",),
-                "help": "Size of bands to divide into when printing",
-                "type": int,
-            },
-        ],
-    },
-    {
-        "parser": {
             "name": "charcode",
             "help": "Set character code table",
         },
@@ -375,9 +339,15 @@ ESCPOS_COMMANDS: list[dict[str, Any]] = [
                 "choices": ["A", "B"],
             },
             {
-                "option_strings": ("--text_type",),
-                "help": "Text properties",
-                "choices": ["B", "U", "U2", "BU", "BU2", "NORMAL"],
+                "option_strings": ("--bold",),
+                "help": "Bold text",
+                "type": str_to_bool,
+            },
+            {
+                "option_strings": ("--underline",),
+                "help": "Underline mode",
+                "type": int,
+                "choices": [0, 1, 2],
             },
             {
                 "option_strings": ("--width",),
@@ -444,8 +414,13 @@ ESCPOS_COMMANDS: list[dict[str, Any]] = [
                 "required": True,
             },
             {
-                "option_strings": ("--pos",),
-                "help": "Horizontal tab position (1-4)",
+                "option_strings": ("--count",),
+                "help": "Number of horizontal tabs (with --ctl HT)",
+                "type": int,
+            },
+            {
+                "option_strings": ("--tab_size",),
+                "help": "Tab size in characters (with --ctl HT)",
                 "type": int,
             },
         ],
