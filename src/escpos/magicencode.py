@@ -297,8 +297,11 @@ class MagicEncode:
         # We always know the current code page; if the new code page
         # is different, emit a change command.
         if encoding != self.encoding:
+            # Look the sequence up before assigning, so an unknown code page
+            # raises without replacing the current encoding.
+            sequence = self.encoder.get_sequence(encoding)
             self.encoding = encoding
-            self.driver._raw(CODEPAGE_CHANGE + self.encoder.get_sequence(encoding).to_bytes())
+            self.driver._raw(CODEPAGE_CHANGE + sequence.to_bytes())
 
         if text:
             self.driver._raw(self.encoder.encode(text, encoding))
