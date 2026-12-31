@@ -32,7 +32,7 @@ class Config:
         self._printer = None
 
         self._printer_name = ""
-        self._printer_config = {}
+        self._printer_config: dict[str, str] = {}
 
     def _reset_config(self) -> None:
         """Clear the loaded configuration.
@@ -118,11 +118,14 @@ class Config:
             self.load()
 
         if not self._printer_name:
+            # Raise on missing configuration
             raise exceptions.ConfigSectionMissingError("printer")
 
         if not self._printer:
-            # We could catch init errors and make them a ConfigSyntaxError,
-            # but I'll just let them pass
             self._printer = getattr(printer, self._printer_name)(**self._printer_config)
+
+        if not self._printer:
+            # Raise on invalid configuration syntax
+            raise exceptions.ConfigSyntaxError(self._printer_name)
 
         return self._printer
