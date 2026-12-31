@@ -88,6 +88,18 @@ class TestMagicEncode:
             encode.write_with_encoding("CP858", "€ ist teuro.")
             assert driver.output == b"\xd5 ist teuro."
 
+        def test_unknown_encoding_keeps_current(self, driver: printer.Dummy) -> None:
+            # A typo must not replace the current code page: every following
+            # write would fail with the same KeyError (issue #896).
+            encode = MagicEncode(driver, encoding="CP437")
+            for _ in range(2):
+                with pytest.raises(KeyError):
+                    encode.write_with_encoding("NOPE", None)
+                assert encode.encoding == "CP437"
+            assert driver.output == b""
+            encode.write_with_encoding("CP437", "b")
+            assert driver.output == b"b"
+
     class TestWrite:
         def test_write(self, driver: printer.Dummy) -> None:
             encode = MagicEncode(driver)
