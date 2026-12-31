@@ -32,7 +32,7 @@ class Config:
         self._printer = None
 
         self._printer_name = ""
-        self._printer_config = None
+        self._printer_config = {}
 
     def _reset_config(self) -> None:
         """Clear the loaded configuration.
@@ -43,7 +43,7 @@ class Config:
         self._has_loaded = False
         self._printer = None
         self._printer_name = ""
-        self._printer_config = None
+        self._printer_config = {}
 
     def _set_config(self, config) -> None:
         """Set configuration variables.
