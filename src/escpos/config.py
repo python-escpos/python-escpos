@@ -1,6 +1,6 @@
 """ESC/POS configuration manager.
 
-This module contains the implementations of abstract base class :py:class:`Config`.
+This module contains the implementation of the configuration class :py:class:`Config`.
 """
 
 import os
@@ -9,7 +9,7 @@ import pathlib
 import platformdirs
 import yaml
 
-from . import exceptions, printer
+from . import escpos, exceptions, printer
 
 
 class Config:
@@ -32,7 +32,7 @@ class Config:
         self._printer = None
 
         self._printer_name = ""
-        self._printer_config = None
+        self._printer_config: dict[str, str] = {}
 
     def _reset_config(self) -> None:
         """Clear the loaded configuration.
@@ -43,7 +43,7 @@ class Config:
         self._has_loaded = False
         self._printer = None
         self._printer_name = ""
-        self._printer_config = None
+        self._printer_config = {}
 
     def _set_config(self, config) -> None:
         """Set configuration variables.
@@ -74,8 +74,8 @@ class Config:
     def load(self, config_path=None) -> None:
         """Load and parse the configuration file using pyyaml.
 
-        :param config_path: An optional file path, file handle, or byte string
-            for the configuration file.
+        :param config_path: An optional path to the configuration file, or to the directory
+            containing it. Use :py:meth:`load_yaml_string` for strings and file handles.
         """
         if not config_path:
             config_path = os.path.join(platformdirs.user_config_dir(self._app_name), self._config_file)
@@ -106,7 +106,7 @@ class Config:
 
         self._set_config(config)
 
-    def printer(self):
+    def printer(self) -> escpos.Escpos:
         """Return a printer that was defined in the config.
 
         Throw an exception on error.
@@ -118,11 +118,14 @@ class Config:
             self.load()
 
         if not self._printer_name:
+            # Raise on missing configuration
             raise exceptions.ConfigSectionMissingError("printer")
 
         if not self._printer:
-            # We could catch init errors and make them a ConfigSyntaxError,
-            # but I'll just let them pass
             self._printer = getattr(printer, self._printer_name)(**self._printer_config)
+
+        if not self._printer:
+            # Raise on invalid configuration syntax
+            raise exceptions.ConfigSyntaxError(self._printer_name)
 
         return self._printer

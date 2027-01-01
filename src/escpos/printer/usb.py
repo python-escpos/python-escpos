@@ -117,7 +117,6 @@ class Usb(Escpos):
                                 False to log error but do not raise exception.
 
         :raises: :py:exc:`~escpos.exceptions.DeviceNotFoundError`
-        :raises: :py:exc:`~escpos.exceptions.USBNotFoundError`
         """
         if self._device:
             self.close()

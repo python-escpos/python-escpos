@@ -128,6 +128,7 @@ class BarcodeCodeError(Error):
 class ImageSizeError(Error):
     """Image height is longer than 255px and can't be printed.
 
+    This exception is currently not raised by the library, as tall images are split into fragments.
     The return code for this exception is `40`.
 
     inheritance:
@@ -174,7 +175,7 @@ class ImageWidthError(Error):
 class TextError(Error):
     """Text string must be supplied to the `text()` method.
 
-    This exception is raised when an empty string is passed to :py:meth:`escpos.escpos.Escpos.text`.
+    This exception is currently not raised by the library. An empty string prints nothing.
     The return code for this exception is `50`.
 
     inheritance:
@@ -249,7 +250,8 @@ class TabPosError(Error):
 class CharCodeError(Error):
     """Valid char code must be set.
 
-    The supplied charcode-name in :py:meth:`escpos.escpos.Escpos.charcode` is unknown.
+    This exception is currently not raised by the library.
+    :py:meth:`escpos.escpos.Escpos.charcode` raises a :py:exc:`KeyError` for an unknown code page.
     The return code for this exception is `80`.
 
     inheritance:
@@ -298,6 +300,7 @@ class USBNotFoundError(DeviceNotFoundError):
     """USB device was not found (probably not plugged in).
 
     The USB device seems to be not plugged in.
+    :py:class:`escpos.printer.Usb` reports this as :py:exc:`~escpos.exceptions.DeviceNotFoundError`.
     The return code for this exception is `91`.
 
     inheritance:

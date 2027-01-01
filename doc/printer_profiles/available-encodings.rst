@@ -1,6 +1,6 @@
 Available Encodings
 -------------------
-:Last Reviewed: 2023-08-10
+:Last Reviewed: 2026-12-27
 
 If you find any issues with the described encodings,
 please open an issue in the

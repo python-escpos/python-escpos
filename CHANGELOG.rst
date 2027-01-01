@@ -97,6 +97,8 @@ changes
 - use ``uv`` for the development workflow
 - pass the arguments of ``tox`` on to ``pytest`` to select tests
 - request reviews automatically with a ``CODEOWNERS`` file
+- the parameter ``density`` of function ``set()`` accepts now any integer larger than 8
+  to indicate no change in density, instead of only 9. Former behavior was to raise a ``KeyError``
 
 contributors
 ^^^^^^^^^^^^

@@ -119,7 +119,7 @@ TXT_STYLE: ConstTxtStyleClass = {
     },
     "font": {
         "a": ESC + b"\x4d\x00",  # Font type A
-        "b": ESC + b"\x4d\x00",  # Font type B
+        "b": ESC + b"\x4d\x01",  # Font type B
     },
     "align": {
         "left": ESC + b"\x61\x00",  # Left justification

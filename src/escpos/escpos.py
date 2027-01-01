@@ -370,7 +370,8 @@ class Escpos(metaclass=ABCMeta):
         :param center: Centers the code. With native, the alignment is reset to left afterwards. *default:* False
         :param impl: Image-printing-implementation, refer to :meth:`.image()` for details
         :param image_arguments: arguments passed to :meth:`.image()`.
-            Replaces `impl` and `center`. If `impl` or `center` are set, they will overwrite `image_arguments`.
+            If `impl` is set, it overwrites the value in `image_arguments`.
+            `center` is only used if `image_arguments` does not contain it.
         """
         # Basic validation
         if ec not in [QR_ECLEVEL_L, QR_ECLEVEL_M, QR_ECLEVEL_H, QR_ECLEVEL_Q]:
@@ -452,14 +453,14 @@ class Escpos(metaclass=ABCMeta):
     def charcode(self, code: str = "AUTO") -> None:
         """Set Character Code Table.
 
-        Sets the control sequence from ``CHARCODE`` in :py:mod:`escpos.constants` as active.
-        It will be sent with the next text sequence.
+        Switches to the given code page of the printer profile and keeps using it.
+        The control sequence is sent immediately if the code page changes.
         If you set the variable code to ``AUTO`` it will try to automatically guess the
         right code page.
         (This is the standard behavior.)
 
-        :param code: Name of CharCode
-        :raises: :py:exc:`~escpos.exceptions.CharCodeError`
+        :param code: name of the code page as listed in the printer profile, or ``AUTO``
+        :raises KeyError: if the code page is not part of the printer profile
         """
         if code.upper() == "AUTO":
             self.magic.force_encoding(False)
@@ -474,7 +475,7 @@ class Escpos(metaclass=ABCMeta):
         The validation concerns the barcode length and the set of characters, but won't compute/validate any checksum.
         The full set of requirement for each barcode type is available in the ESC/POS documentation.
 
-        As an example, using EAN13, the barcode `12345678901` will be correct, because it can be rendered by the
+        As an example, using EAN13, the barcode `123456789012` will be correct, because it can be rendered by the
         printer. But it does not suit the EAN13 standard, because the checksum digit is missing. Adding a wrong
         checksum in the end will also be considered correct, but adding a letter won't (EAN13 is numeric only).
 
@@ -558,7 +559,8 @@ class Escpos(metaclass=ABCMeta):
         :param align_ct: If *True*, center the barcode.
             *default*: True
 
-        :param function_type: ESCPOS function type A or B. None to guess it from profile
+        :param function_type: ESCPOS function type A or B. None to use the first type that
+            knows the barcode format, trying A before B. The profile is not considered
             (ignored in software renderer).
             *default*: None
 
@@ -1058,7 +1060,7 @@ class Escpos(metaclass=ABCMeta):
             * 'left'
             * 'right'
 
-        :param font: font given as an index, a name, or one of the
+        :param font: font given as an integer index of the profile, or one of the
             special values 'a' or 'b', referring to fonts 0 and 1.
         :param bold: text in bold
         :param underline: underline mode for text, decimal range 0-2
@@ -1111,7 +1113,7 @@ class Escpos(metaclass=ABCMeta):
         if align is not None:
             self._raw(TXT_STYLE["align"][align])
 
-        if density is not None and density != 9:
+        if density is not None and density >= 0 and density < 9:
             self._raw(TXT_STYLE["density"][density])
 
         if invert is not None:
@@ -1150,7 +1152,7 @@ class Escpos(metaclass=ABCMeta):
 
             *default*: 'left'
 
-        :param font: font given as an index, a name, or one of the
+        :param font: font given as an integer index of the profile, or one of the
             special values 'a' or 'b', referring to fonts 0 and 1.
         :param bold: text in bold, *default*: False
         :param underline: underline mode for text, decimal range 0-2,  *default*: 0
@@ -1218,7 +1220,7 @@ class Escpos(metaclass=ABCMeta):
         be attempted. Note however, that not all models can do a partial cut. See the documentation of
         your printer for details.
 
-        :param mode: set to 'PART' for a partial cut. default: 'FULL'
+        :param mode: set to 'PART' for a partial cut. Ignored if `feed` is False. default: 'FULL'
         :param feed: print and feed before cutting. default: true
         :raises ValueError: if mode not in ('FULL', 'PART')
         """
@@ -1280,7 +1282,7 @@ class Escpos(metaclass=ABCMeta):
             self._raw(LINE_DISPLAY_CLOSE)
 
     def linedisplay_clear(self) -> None:
-        """Clear the line display and resets the .
+        """Clear the line display and reset its settings.
 
         This method is used for line displays that are daisy-chained between your computer and printer.
         """
@@ -1952,7 +1954,7 @@ class EscposIO:
     .. code-block:: Python
 
         with EscposIO(printer.Serial('/dev/ttyUSB0')) as p:
-            p.set(font='a', height=2, align='center', bold=True)
+            p.set(font='a', custom_size=True, width=1, height=2, align='center', bold=True)
             p.printer.set(align='left')
             p.printer.image('logo.gif')
             p.writelines('Big line\\n', font='b')

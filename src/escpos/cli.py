@@ -376,7 +376,7 @@ ESCPOS_COMMANDS: list[dict[str, Any]] = [
             },
             {
                 "option_strings": ("--flip",),
-                "help": "Text smoothing. Effective on >:  4x4 text",
+                "help": "Upside-down printing",
                 "type": str_to_bool,
             },
         ],
@@ -601,7 +601,7 @@ def main() -> None:
         if target_command in REQUIRES_NEWLINE:
             printer.text("\n")
     else:
-        command_arguments["printer"] = printer
+        command_arguments["printer"] = printer  # type: ignore
         globals()[target_command](**command_arguments)
 
 

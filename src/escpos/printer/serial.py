@@ -89,12 +89,12 @@ class Serial(Escpos):
 
         :param devfile:  Device file under dev file system
         :param baudrate: Baud rate for serial transmission
-        :param bytesize: Serial buffer size
-        :param timeout:  Read/Write timeout
+        :param bytesize: Number of data bits
+        :param timeout:  Read timeout in seconds
         :param parity:   Parity checking
         :param stopbits: Number of stop bits
         :param xonxoff:  Software flow control
-        :param dsrdtr:   Hardware flow control (False to enable RTS/CTS)
+        :param dsrdtr:   Hardware flow control (DSR/DTR)
         """
         Escpos.__init__(self, *args, **kwargs)
         self.devfile = devfile
