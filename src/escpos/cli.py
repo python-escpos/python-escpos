@@ -601,7 +601,7 @@ def main() -> None:
         if target_command in REQUIRES_NEWLINE:
             printer.text("\n")
     else:
-        command_arguments["printer"] = printer
+        command_arguments["printer"] = printer  # type: ignore
         globals()[target_command](**command_arguments)
 
 
